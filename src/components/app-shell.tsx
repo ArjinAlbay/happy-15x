@@ -39,7 +39,7 @@ export function AppShell({ user, viewMode, children }: AppShellProps) {
 
   return (
     <div className="min-h-screen flex flex-col md:flex-row bg-canvas">
-      <aside className="w-full md:w-60 md:min-h-screen bg-panel border-b md:border-b-0 md:border-r border-line flex flex-col justify-between shrink-0">
+      <aside className="w-full md:w-60 md:sticky md:top-0 md:h-screen md:overflow-y-auto bg-panel border-b md:border-b-0 md:border-r border-line flex flex-col justify-between shrink-0">
         <div>
           <div className="px-5 py-5 border-b border-line flex items-center justify-between md:justify-start gap-3">
             <Link href={showAdminNav ? "/admin" : "/dashboard"} className="flex items-center gap-3">
