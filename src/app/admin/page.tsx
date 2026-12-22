@@ -7,15 +7,18 @@ import { prisma } from "@/lib/prisma";
 import { buildWeeklySummary } from "@/lib/summary";
 
 export default async function AdminDashboardPage() {
-  const [summary, latestBriefing, announcement] = await Promise.all([
+  const [summary, briefings, announcement] = await Promise.all([
     buildWeeklySummary(),
-    prisma.aiBriefing.findFirst({
+    prisma.aiBriefing.findMany({
       orderBy: { createdAt: "desc" },
+      take: 5,
     }),
     prisma.announcement.findFirst({
       orderBy: { updatedAt: "desc" },
     }),
   ]);
+  const latestBriefing = briefings[0] ?? null;
+  const previousBriefings = briefings.slice(1);
 
   return (
     <div className="space-y-8">
@@ -109,6 +112,28 @@ export default async function AdminDashboardPage() {
             Henüz brifing üretilmedi. Yukarıdaki &ldquo;Haftalık AI Özeti Üret&rdquo; butonunu kullanarak veya{" "}
             <code className="font-mono text-xs">/api/admin/summary</code> üzerinden dış AI asistanınla özet alabilirsin.
           </p>
+        )}
+
+        {previousBriefings.length > 0 && (
+          <div className="space-y-2 pt-2 border-t border-line">
+            <div className="text-xs font-medium text-ink-muted">
+              Önceki Brifingler
+            </div>
+            {previousBriefings.map((b) => (
+              <details
+                key={b.id}
+                className="rounded-lg border border-line bg-canvas px-4 py-2.5"
+              >
+                <summary className="cursor-pointer text-xs font-medium text-ink flex items-center justify-between">
+                  <span>{formatDateTimeTR(b.createdAt)}</span>
+                  <span className="font-mono text-ink-muted">{b.model}</span>
+                </summary>
+                <div className="mt-3 pt-2 border-t border-line">
+                  <MarkdownView content={b.summaryMarkdown} />
+                </div>
+              </details>
+            ))}
+          </div>
         )}
       </section>
 

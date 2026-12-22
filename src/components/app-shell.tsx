@@ -10,7 +10,6 @@ import {
   GitBranch,
   LayoutDashboard,
   LogOut,
-  Sparkles,
   Trophy,
   Users,
 } from "lucide-react";
@@ -90,10 +89,6 @@ export function AppShell({ user, viewMode, children }: AppShellProps) {
                 <NavLink href="/admin/meetings">
                   <Calendar className="w-4 h-4 shrink-0" />
                   <span>Toplantılar</span>
-                </NavLink>
-                <NavLink href="/admin/curriculum">
-                  <Sparkles className="w-4 h-4 shrink-0" />
-                  <span>Müfredat & AI</span>
                 </NavLink>
                 <NavLink href="/resources">
                   <BookMarked className="w-4 h-4 shrink-0" />
