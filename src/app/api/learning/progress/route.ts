@@ -19,6 +19,17 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: "Geçersiz ilerleme verisi." }, { status: 400 });
   }
 
+  // Bir konuyu "Tamamlandı" işaretlemek yalnızca rapor ekleyerek yapılır
+  if (parsed.data.status === "COMPLETED") {
+    return NextResponse.json(
+      {
+        error:
+          "Bir konuyu tamamlandı olarak işaretlemek için kısa bir rapor eklemelisin.",
+      },
+      { status: 400 },
+    );
+  }
+
   const item = await prisma.learningItem.findUnique({
     where: { id: parsed.data.itemId },
     select: { id: true },
@@ -32,22 +43,17 @@ export async function POST(req: NextRequest) {
       where: { userId: user.id, itemId: item.id },
     });
   } else {
-    const status =
-      parsed.data.status === "COMPLETED"
-        ? ProgressStatus.COMPLETED
-        : ProgressStatus.IN_PROGRESS;
-
     await prisma.learningProgress.upsert({
       where: { userId_itemId: { userId: user.id, itemId: item.id } },
       update: {
-        status,
-        completedAt: status === ProgressStatus.COMPLETED ? new Date() : null,
+        status: ProgressStatus.IN_PROGRESS,
+        completedAt: null,
       },
       create: {
         userId: user.id,
         itemId: item.id,
-        status,
-        completedAt: status === ProgressStatus.COMPLETED ? new Date() : null,
+        status: ProgressStatus.IN_PROGRESS,
+        completedAt: null,
       },
     });
   }

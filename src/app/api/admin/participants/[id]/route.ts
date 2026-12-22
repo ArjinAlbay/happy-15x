@@ -9,6 +9,7 @@ const patchParticipantSchema = z.object({
   teamId: z.string().nullable().optional(),
   role: z.enum(["ADMIN", "PARTICIPANT"]).optional(),
   status: z.enum(["INVITED", "ACTIVE", "PAUSED"]).optional(),
+  adminNote: z.string().trim().max(5000).nullable().optional(),
 });
 
 export async function PATCH(
@@ -33,6 +34,9 @@ export async function PATCH(
       ...(parsed.data.role !== undefined ? { role: parsed.data.role as Role } : {}),
       ...(parsed.data.status !== undefined
         ? { status: parsed.data.status as UserStatus }
+        : {}),
+      ...(parsed.data.adminNote !== undefined
+        ? { adminNote: parsed.data.adminNote || null }
         : {}),
     },
     include: { team: true },

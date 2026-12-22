@@ -3,12 +3,15 @@ import Link from "next/link";
 import { Role } from "@prisma/client";
 import {
   ArrowLeftRight,
+  BookMarked,
   BookOpen,
+  Calendar,
   FileText,
   GitBranch,
   LayoutDashboard,
   LogOut,
   Sparkles,
+  Trophy,
   Users,
 } from "lucide-react";
 import { signOut } from "@/lib/auth";
@@ -84,9 +87,21 @@ export function AppShell({ user, viewMode, children }: AppShellProps) {
                   <GitBranch className="w-4 h-4 shrink-0" />
                   <span>Takımlar & GitHub</span>
                 </NavLink>
+                <NavLink href="/admin/meetings">
+                  <Calendar className="w-4 h-4 shrink-0" />
+                  <span>Toplantılar</span>
+                </NavLink>
                 <NavLink href="/admin/curriculum">
                   <Sparkles className="w-4 h-4 shrink-0" />
                   <span>Müfredat & AI</span>
+                </NavLink>
+                <NavLink href="/resources">
+                  <BookMarked className="w-4 h-4 shrink-0" />
+                  <span>Kaynaklar</span>
+                </NavLink>
+                <NavLink href="/showcase">
+                  <Trophy className="w-4 h-4 shrink-0" />
+                  <span>Proje Vitrini</span>
                 </NavLink>
               </>
             ) : (
@@ -106,6 +121,14 @@ export function AppShell({ user, viewMode, children }: AppShellProps) {
                 <NavLink href="/team">
                   <GitBranch className="w-4 h-4 shrink-0" />
                   <span>Takımım</span>
+                </NavLink>
+                <NavLink href="/resources">
+                  <BookMarked className="w-4 h-4 shrink-0" />
+                  <span>Kaynaklar</span>
+                </NavLink>
+                <NavLink href="/showcase">
+                  <Trophy className="w-4 h-4 shrink-0" />
+                  <span>Proje Vitrini</span>
                 </NavLink>
               </>
             )}

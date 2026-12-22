@@ -22,6 +22,15 @@ const createTeamSchema = z.object({
         : `${(process.env.GITHUB_ORG ?? "happyhackingspace").toLowerCase()}/${cleaned.toLowerCase()}`;
     })
     .optional(),
+  demoUrl: z
+    .string()
+    .trim()
+    .max(300)
+    .refine(
+      (v) => v === "" || v.startsWith("https://") || v.startsWith("http://"),
+      "Demo linki https:// ile başlamalıdır.",
+    )
+    .optional(),
 });
 
 export async function GET() {
@@ -69,6 +78,7 @@ export async function POST(req: NextRequest) {
         projectName: parsed.data.projectName,
         description: parsed.data.description || null,
         githubRepo: parsed.data.githubRepo || null,
+        demoUrl: parsed.data.demoUrl || null,
       },
     });
     return NextResponse.json({ team }, { status: 201 });

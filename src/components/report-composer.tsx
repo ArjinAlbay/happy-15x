@@ -1,13 +1,16 @@
 "use client";
 
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
-import { ExternalLink, Trash2 } from "lucide-react";
+import { Check, ExternalLink, Pencil, Search, Trash2, X } from "lucide-react";
+import { MarkdownView } from "./markdown-view";
 
 interface LearningOption {
   id: string;
   title: string;
+  groupTitle: string | null;
   trackTitle: string;
+  completed: boolean;
 }
 
 interface ReportItem {
@@ -16,6 +19,7 @@ interface ReportItem {
   weekLabel: string;
   title: string;
   content: string;
+  completedItemLabels: string[];
   links: string[];
   blockers: string | null;
   adminNote: string | null;
@@ -25,12 +29,12 @@ interface ReportItem {
 
 export function ReportComposer({
   currentWeekLabel,
-  completedOptions,
+  learningOptions,
   recentGithubHints,
   initialReports,
 }: {
   currentWeekLabel: string;
-  completedOptions: LearningOption[];
+  learningOptions: LearningOption[];
   recentGithubHints: Array<{ title: string; url: string; eventType: string }>;
   initialReports: ReportItem[];
 }) {
@@ -40,9 +44,39 @@ export function ReportComposer({
   const [linksText, setLinksText] = useState("");
   const [blockers, setBlockers] = useState("");
   const [selectedItems, setSelectedItems] = useState<string[]>([]);
+  const [lessonQuery, setLessonQuery] = useState("");
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [success, setSuccess] = useState<string | null>(null);
+
+  // Rapor düzenleme state
+  const [editingId, setEditingId] = useState<string | null>(null);
+  const [editTitle, setEditTitle] = useState("");
+  const [editContent, setEditContent] = useState("");
+  const [editLinks, setEditLinks] = useState("");
+  const [editBlockers, setEditBlockers] = useState("");
+  const [editSaving, setEditSaving] = useState(false);
+  const [editError, setEditError] = useState<string | null>(null);
+
+  const filteredOptions = useMemo(() => {
+    const q = lessonQuery.trim().toLowerCase();
+    const list = q
+      ? learningOptions.filter(
+          (o) =>
+            o.title.toLowerCase().includes(q) ||
+            o.trackTitle.toLowerCase().includes(q) ||
+            (o.groupTitle ?? "").toLowerCase().includes(q),
+        )
+      : learningOptions.filter((o) => !o.completed);
+    return list.slice(0, 18);
+  }, [learningOptions, lessonQuery]);
+
+  const selectedLabels = useMemo(() => {
+    const map = new Map(learningOptions.map((o) => [o.id, o]));
+    return selectedItems
+      .map((id) => map.get(id))
+      .filter((x): x is LearningOption => Boolean(x));
+  }, [learningOptions, selectedItems]);
 
   function toggleItem(id: string) {
     setSelectedItems((prev) =>
@@ -82,13 +116,61 @@ export function ReportComposer({
         setLinksText("");
         setBlockers("");
         setSelectedItems([]);
-        setSuccess("Rapor kaydedildi.");
+        setLessonQuery("");
+        const completedCount = (data.completedItemIds ?? []).length;
+        setSuccess(
+          completedCount > 0
+            ? `Rapor kaydedildi ve ${completedCount} konu tamamlandı olarak işaretlendi.`
+            : "Rapor kaydedildi.",
+        );
         router.refresh();
       }
     } catch {
       setError("Bağlantı hatası oluştu.");
     } finally {
       setSubmitting(false);
+    }
+  }
+
+  function startEdit(report: ReportItem) {
+    setEditingId(report.id);
+    setEditTitle(report.title);
+    setEditContent(report.content);
+    setEditLinks(report.links.join("\n"));
+    setEditBlockers(report.blockers ?? "");
+    setEditError(null);
+  }
+
+  async function saveEdit(id: string) {
+    setEditSaving(true);
+    setEditError(null);
+    const links = editLinks
+      .split(/\n|,/)
+      .map((l) => l.trim())
+      .filter(Boolean);
+
+    try {
+      const res = await fetch(`/api/reports/${id}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          title: editTitle,
+          content: editContent,
+          links,
+          blockers: editBlockers || null,
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        setEditError(data.error ?? "Güncellenemedi.");
+      } else {
+        setEditingId(null);
+        router.refresh();
+      }
+    } catch {
+      setEditError("Bağlantı hatası.");
+    } finally {
+      setEditSaving(false);
     }
   }
 
@@ -114,59 +196,81 @@ export function ReportComposer({
           </span>
         </div>
 
-        {(completedOptions.length > 0 || recentGithubHints.length > 0) && (
-          <div className="rounded-lg bg-canvas border border-line p-4 space-y-3">
-            {completedOptions.length > 0 && (
-              <div>
-                <div className="text-xs font-medium text-ink mb-2">
-                  Tamamladığın eğitim adımları (istersen rapora bağla):
-                </div>
-                <div className="flex flex-wrap gap-1.5">
-                  {completedOptions.map((opt) => {
-                    const active = selectedItems.includes(opt.id);
-                    return (
-                      <button
-                        key={opt.id}
-                        type="button"
-                        onClick={() => toggleItem(opt.id)}
-                        className={`text-xs px-2.5 py-1 rounded-md border transition-colors ${
-                          active
-                            ? "bg-brand-yellow border-ink/25 text-brand-ink font-medium"
-                            : "bg-panel border-line text-ink-muted hover:text-ink"
-                        }`}
-                      >
-                        {opt.trackTitle}: {opt.title}
-                      </button>
-                    );
-                  })}
-                </div>
-              </div>
-            )}
-
-            {recentGithubHints.length > 0 && (
-              <div>
-                <div className="text-xs font-medium text-ink mb-1">
-                  Bu haftaki GitHub hareketlerin (hatırlatma için):
-                </div>
-                <ul className="space-y-1">
-                  {recentGithubHints.map((ev, idx) => (
-                    <li key={idx} className="text-xs text-ink-muted truncate">
-                      <span className="font-mono mr-1.5">[{ev.eventType}]</span>
-                      <a
-                        href={ev.url}
-                        target="_blank"
-                        rel="noreferrer"
-                        className="hover:underline text-ink"
-                      >
-                        {ev.title}
-                      </a>
-                    </li>
-                  ))}
-                </ul>
-              </div>
-            )}
+        <div className="rounded-lg bg-canvas border border-line p-4 space-y-3">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+            <div className="text-xs font-medium text-ink">
+              Bitirdiğin konuları seç (rapor kaydedilince otomatik tamamlandı işaretlenir):
+            </div>
+            <div className="relative sm:w-64">
+              <Search className="w-3.5 h-3.5 text-ink-muted absolute left-2.5 top-1/2 -translate-y-1/2" />
+              <input
+                type="text"
+                value={lessonQuery}
+                onChange={(e) => setLessonQuery(e.target.value)}
+                placeholder="Konu ara (Python, Chapter 1...)"
+                className="w-full rounded-md border border-line bg-panel pl-8 pr-2.5 py-1 text-xs text-ink placeholder:text-ink-muted/70"
+              />
+            </div>
           </div>
-        )}
+
+          {selectedLabels.length > 0 && (
+            <div className="flex flex-wrap gap-1.5">
+              {selectedLabels.map((opt) => (
+                <button
+                  key={opt.id}
+                  type="button"
+                  onClick={() => toggleItem(opt.id)}
+                  className="inline-flex items-center gap-1 text-xs px-2.5 py-1 rounded-md bg-brand-yellow border border-ink/20 text-brand-ink font-medium"
+                >
+                  <span>
+                    {opt.trackTitle}: {opt.title}
+                  </span>
+                  <X className="w-3 h-3" />
+                </button>
+              ))}
+            </div>
+          )}
+
+          <div className="flex flex-wrap gap-1.5 max-h-32 overflow-y-auto">
+            {filteredOptions.map((opt) => {
+              const active = selectedItems.includes(opt.id);
+              if (active) return null;
+              return (
+                <button
+                  key={opt.id}
+                  type="button"
+                  onClick={() => toggleItem(opt.id)}
+                  className="text-xs px-2.5 py-1 rounded-md border bg-panel border-line text-ink-muted hover:text-ink hover:border-ink/30 transition-colors text-left"
+                >
+                  {opt.trackTitle}: {opt.title}
+                </button>
+              );
+            })}
+          </div>
+
+          {recentGithubHints.length > 0 && (
+            <div className="pt-2 border-t border-line">
+              <div className="text-xs font-medium text-ink mb-1">
+                Bu haftaki GitHub hareketlerin (hatırlatma için):
+              </div>
+              <ul className="space-y-1">
+                {recentGithubHints.map((ev, idx) => (
+                  <li key={idx} className="text-xs text-ink-muted truncate">
+                    <span className="font-mono mr-1.5">[{ev.eventType}]</span>
+                    <a
+                      href={ev.url}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="hover:underline text-ink"
+                    >
+                      {ev.title}
+                    </a>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
+        </div>
 
         <label className="block">
           <span className="text-xs font-medium text-ink">Başlık</span>
@@ -175,21 +279,21 @@ export function ReportComposer({
             required
             value={title}
             onChange={(e) => setTitle(e.target.value)}
-            placeholder="Örn: Python fonksiyonlar ve kitabın 2. bölümü"
+            placeholder="Örn: Python döngüler ve Chapter 1 notları"
             className="mt-1.5 w-full rounded-lg border border-line bg-canvas px-3.5 py-2 text-sm text-ink placeholder:text-ink-muted/70"
           />
         </label>
 
         <label className="block">
           <span className="text-xs font-medium text-ink">
-            Bu hafta neler yaptın / neleri bitirdin?
+            Bu hafta neler yaptın / neleri bitirdin? (Markdown destekler)
           </span>
           <textarea
             required
             rows={5}
             value={content}
             onChange={(e) => setContent(e.target.value)}
-            placeholder="Dilediğin gibi serbestçe yazabilirsin: bitirdiğin konular, çıkardığın notlar, proje üzerine yaptıkların..."
+            placeholder="- Bitirdiğin konular, çıkardığın notlar, `kod` veya proje ilerlemesi..."
             className="mt-1.5 w-full rounded-lg border border-line bg-canvas px-3.5 py-2.5 text-sm text-ink leading-relaxed placeholder:text-ink-muted/70"
           />
         </label>
@@ -253,78 +357,161 @@ export function ReportComposer({
           </div>
         ) : (
           <div className="space-y-3">
-            {initialReports.map((report) => (
-              <article
-                key={report.id}
-                className="bg-panel border border-line rounded-xl p-5 space-y-3"
-              >
-                <div className="flex items-start justify-between gap-4">
-                  <div>
-                    <div className="flex items-center gap-2.5 flex-wrap">
-                      <h3 className="font-display font-semibold text-base text-ink">
-                        {report.title}
-                      </h3>
-                      <span
-                        className={`text-xs px-2 py-0.5 rounded-full border ${
-                          report.status === "REVIEWED"
-                            ? "bg-status-ok/10 border-status-ok/30 text-status-ok"
-                            : "bg-canvas border-line text-ink-muted"
-                        }`}
-                      >
-                        {report.status === "REVIEWED" ? "İncelendi" : "Gönderildi"}
-                      </span>
+            {initialReports.map((report) => {
+              const isEditing = editingId === report.id;
+
+              return (
+                <article
+                  key={report.id}
+                  className="bg-panel border border-line rounded-xl p-5 space-y-3"
+                >
+                  {isEditing ? (
+                    <div className="space-y-3">
+                      <input
+                        type="text"
+                        value={editTitle}
+                        onChange={(e) => setEditTitle(e.target.value)}
+                        className="w-full rounded-lg border border-line bg-canvas px-3 py-2 text-sm font-medium text-ink"
+                      />
+                      <textarea
+                        rows={5}
+                        value={editContent}
+                        onChange={(e) => setEditContent(e.target.value)}
+                        className="w-full rounded-lg border border-line bg-canvas px-3 py-2 text-sm text-ink"
+                      />
+                      <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                        <textarea
+                          rows={2}
+                          value={editLinks}
+                          onChange={(e) => setEditLinks(e.target.value)}
+                          placeholder="Linkler (her satıra bir URL)"
+                          className="w-full rounded-lg border border-line bg-canvas px-3 py-1.5 text-xs font-mono text-ink"
+                        />
+                        <textarea
+                          rows={2}
+                          value={editBlockers}
+                          onChange={(e) => setEditBlockers(e.target.value)}
+                          placeholder="Takıldığın yer (opsiyonel)"
+                          className="w-full rounded-lg border border-line bg-canvas px-3 py-1.5 text-xs text-ink"
+                        />
+                      </div>
+                      {editError && (
+                        <p className="text-xs text-status-alert">{editError}</p>
+                      )}
+                      <div className="flex items-center gap-2">
+                        <button
+                          type="button"
+                          disabled={editSaving}
+                          onClick={() => saveEdit(report.id)}
+                          className="inline-flex items-center gap-1.5 rounded-lg bg-brand-yellow hover:bg-brand-yellowHover text-brand-ink text-xs font-semibold px-3.5 py-1.5 border border-ink/15 disabled:opacity-50"
+                        >
+                          <Check className="w-3.5 h-3.5" />
+                          {editSaving ? "Kaydediliyor..." : "Değişiklikleri Kaydet"}
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setEditingId(null)}
+                          className="rounded-lg border border-line px-3 py-1.5 text-xs text-ink-muted hover:text-ink"
+                        >
+                          Vazgeç
+                        </button>
+                      </div>
                     </div>
-                    <div className="text-xs text-ink-muted mt-0.5">
-                      Hafta: {report.weekLabel} — {report.createdAtLabel}
-                    </div>
-                  </div>
+                  ) : (
+                    <>
+                      <div className="flex items-start justify-between gap-4">
+                        <div>
+                          <div className="flex items-center gap-2.5 flex-wrap">
+                            <h3 className="font-display font-semibold text-base text-ink">
+                              {report.title}
+                            </h3>
+                            <span
+                              className={`text-xs px-2 py-0.5 rounded-full border ${
+                                report.status === "REVIEWED"
+                                  ? "bg-status-ok/10 border-status-ok/30 text-status-ok"
+                                  : "bg-canvas border-line text-ink-muted"
+                              }`}
+                            >
+                              {report.status === "REVIEWED"
+                                ? "İncelendi"
+                                : "Gönderildi"}
+                            </span>
+                          </div>
+                          <div className="text-xs text-ink-muted mt-0.5">
+                            Hafta: {report.weekLabel} — {report.createdAtLabel}
+                          </div>
+                        </div>
 
-                  <button
-                    type="button"
-                    onClick={() => handleDelete(report.id)}
-                    title="Raporu sil"
-                    className="p-1.5 rounded-md text-ink-muted hover:text-status-alert hover:bg-canvas transition-colors"
-                  >
-                    <Trash2 className="w-4 h-4" />
-                  </button>
-                </div>
+                        <div className="flex items-center gap-1 shrink-0">
+                          <button
+                            type="button"
+                            onClick={() => startEdit(report)}
+                            title="Raporu düzenle"
+                            className="p-1.5 rounded-md text-ink-muted hover:text-ink hover:bg-canvas transition-colors"
+                          >
+                            <Pencil className="w-4 h-4" />
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => handleDelete(report.id)}
+                            title="Raporu sil"
+                            className="p-1.5 rounded-md text-ink-muted hover:text-status-alert hover:bg-canvas transition-colors"
+                          >
+                            <Trash2 className="w-4 h-4" />
+                          </button>
+                        </div>
+                      </div>
 
-                <p className="text-sm text-ink whitespace-pre-wrap leading-relaxed max-w-3xl">
-                  {report.content}
-                </p>
+                      {report.completedItemLabels.length > 0 && (
+                        <div className="flex flex-wrap gap-1.5">
+                          {report.completedItemLabels.map((lbl, idx) => (
+                            <span
+                              key={idx}
+                              className="text-[11px] px-2 py-0.5 rounded bg-status-ok/10 border border-status-ok/30 text-status-ok"
+                            >
+                              ✓ {lbl}
+                            </span>
+                          ))}
+                        </div>
+                      )}
 
-                {report.links.length > 0 && (
-                  <div className="flex flex-wrap gap-2 pt-1">
-                    {report.links.map((link, idx) => (
-                      <a
-                        key={idx}
-                        href={link}
-                        target="_blank"
-                        rel="noreferrer"
-                        className="inline-flex items-center gap-1 text-xs font-mono px-2.5 py-1 rounded-md bg-canvas border border-line text-ink hover:underline"
-                      >
-                        {link.replace(/^https?:\/\//, "").slice(0, 48)}
-                        <ExternalLink className="w-3 h-3" />
-                      </a>
-                    ))}
-                  </div>
-                )}
+                      <MarkdownView content={report.content} />
 
-                {report.blockers && (
-                  <div className="rounded-lg bg-brand-yellow/20 border border-brand-yellow px-3.5 py-2.5 text-xs text-ink">
-                    <span className="font-semibold">Takıldığın yer:</span>{" "}
-                    {report.blockers}
-                  </div>
-                )}
+                      {report.links.length > 0 && (
+                        <div className="flex flex-wrap gap-2 pt-1">
+                          {report.links.map((link, idx) => (
+                            <a
+                              key={idx}
+                              href={link}
+                              target="_blank"
+                              rel="noreferrer"
+                              className="inline-flex items-center gap-1 text-xs font-mono px-2.5 py-1 rounded-md bg-canvas border border-line text-ink hover:underline"
+                            >
+                              {link.replace(/^https?:\/\//, "").slice(0, 48)}
+                              <ExternalLink className="w-3 h-3" />
+                            </a>
+                          ))}
+                        </div>
+                      )}
 
-                {report.adminNote && (
-                  <div className="rounded-lg bg-canvas border border-line px-3.5 py-2.5 text-xs text-ink">
-                    <span className="font-semibold">Yönetici notu:</span>{" "}
-                    {report.adminNote}
-                  </div>
-                )}
-              </article>
-            ))}
+                      {report.blockers && (
+                        <div className="rounded-lg bg-brand-yellow/15 border border-brand-yellow/60 px-3.5 py-2.5 text-xs text-ink">
+                          <span className="font-semibold">Takıldığın yer:</span>{" "}
+                          {report.blockers}
+                        </div>
+                      )}
+
+                      {report.adminNote && (
+                        <div className="rounded-lg bg-canvas border border-line px-3.5 py-2.5 text-xs text-ink">
+                          <span className="font-semibold">Yönetici notu:</span>{" "}
+                          {report.adminNote}
+                        </div>
+                      )}
+                    </>
+                  )}
+                </article>
+              );
+            })}
           </div>
         )}
       </section>

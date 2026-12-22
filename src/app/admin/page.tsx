@@ -1,14 +1,19 @@
 import Link from "next/link";
+import { AdminAnnouncementForm } from "@/components/admin-announcement-form";
 import { AdminQuickActions } from "@/components/admin-quick-actions";
+import { MarkdownView } from "@/components/markdown-view";
 import { formatDateTimeTR } from "@/lib/dates";
 import { prisma } from "@/lib/prisma";
 import { buildWeeklySummary } from "@/lib/summary";
 
 export default async function AdminDashboardPage() {
-  const [summary, latestBriefing] = await Promise.all([
+  const [summary, latestBriefing, announcement] = await Promise.all([
     buildWeeklySummary(),
     prisma.aiBriefing.findFirst({
       orderBy: { createdAt: "desc" },
+    }),
+    prisma.announcement.findFirst({
+      orderBy: { updatedAt: "desc" },
     }),
   ]);
 
@@ -34,6 +39,12 @@ export default async function AdminDashboardPage() {
         </div>
         <AdminQuickActions />
       </header>
+
+      <AdminAnnouncementForm
+        initialMessage={announcement?.message ?? ""}
+        initialLinkUrl={announcement?.linkUrl ?? ""}
+        initialActive={announcement?.active ?? true}
+      />
 
       <section className="grid grid-cols-2 lg:grid-cols-4 gap-4">
         <div className="bg-panel border border-line rounded-xl p-4">
@@ -90,9 +101,9 @@ export default async function AdminDashboardPage() {
         </div>
 
         {latestBriefing ? (
-          <pre className="whitespace-pre-wrap font-sans text-sm text-ink leading-relaxed bg-canvas border border-line rounded-lg p-4 max-w-none">
-            {latestBriefing.summaryMarkdown}
-          </pre>
+          <div className="bg-canvas border border-line rounded-lg p-4">
+            <MarkdownView content={latestBriefing.summaryMarkdown} />
+          </div>
         ) : (
           <p className="text-sm text-ink-muted">
             Henüz brifing üretilmedi. Yukarıdaki &ldquo;Haftalık AI Özeti Üret&rdquo; butonunu kullanarak veya{" "}

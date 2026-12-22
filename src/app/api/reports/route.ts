@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { Role } from "@prisma/client";
+import { ProgressStatus, Role } from "@prisma/client";
 import { z } from "zod";
 import { requireApiUser } from "@/lib/api-auth";
 import { getWeekStart, parseWeekStart } from "@/lib/dates";
@@ -86,22 +86,57 @@ export async function POST(req: NextRequest) {
     ? parseWeekStart(parsed.data.weekStart)
     : getWeekStart();
 
-  const report = await prisma.report.create({
-    data: {
-      userId: user.id,
-      weekStart,
-      title: parsed.data.title,
-      content: parsed.data.content,
-      completedItemIds: parsed.data.completedItemIds ?? [],
-      links: parsed.data.links ?? [],
-      blockers: parsed.data.blockers || null,
-    },
+  const requestedIds = Array.from(new Set(parsed.data.completedItemIds ?? []));
+  const validItems =
+    requestedIds.length > 0
+      ? await prisma.learningItem.findMany({
+          where: { id: { in: requestedIds } },
+          select: { id: true },
+        })
+      : [];
+  const validItemIds = validItems.map((i) => i.id);
+
+  const now = new Date();
+
+  const report = await prisma.$transaction(async (tx) => {
+    const created = await tx.report.create({
+      data: {
+        userId: user.id,
+        weekStart,
+        title: parsed.data.title,
+        content: parsed.data.content,
+        completedItemIds: validItemIds,
+        links: parsed.data.links ?? [],
+        blockers: parsed.data.blockers || null,
+      },
+    });
+
+    for (const itemId of validItemIds) {
+      await tx.learningProgress.upsert({
+        where: { userId_itemId: { userId: user.id, itemId } },
+        update: {
+          status: ProgressStatus.COMPLETED,
+          completedAt: now,
+        },
+        create: {
+          userId: user.id,
+          itemId,
+          status: ProgressStatus.COMPLETED,
+          completedAt: now,
+        },
+      });
+    }
+
+    await tx.user.update({
+      where: { id: user.id },
+      data: { lastActiveAt: now },
+    });
+
+    return created;
   });
 
-  await prisma.user.update({
-    where: { id: user.id },
-    data: { lastActiveAt: new Date() },
-  });
-
-  return NextResponse.json({ report }, { status: 201 });
+  return NextResponse.json(
+    { report, completedItemIds: validItemIds },
+    { status: 201 },
+  );
 }

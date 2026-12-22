@@ -1,6 +1,12 @@
 import Link from "next/link";
 import { ProgressStatus } from "@prisma/client";
-import { BookOpen, FileText, GitBranch } from "lucide-react";
+import {
+  BookOpen,
+  ExternalLink,
+  FileText,
+  GitBranch,
+  Megaphone,
+} from "lucide-react";
 import { ProfileQuickForm } from "@/components/profile-quick-form";
 import { requireUser } from "@/lib/auth";
 import { formatDateTR, formatWeekRangeTR, getWeekStart } from "@/lib/dates";
@@ -12,36 +18,119 @@ export default async function ParticipantDashboardPage() {
   const weekEnd = new Date(weekStart);
   weekEnd.setUTCDate(weekEnd.getUTCDate() + 7);
 
-  const [tracks, userProgress, thisWeekReports, recentTeamEvents] =
-    await Promise.all([
-      prisma.learningTrack.findMany({
-        include: { items: { select: { id: true } } },
-        orderBy: { order: "asc" },
-      }),
-      prisma.learningProgress.findMany({
-        where: { userId: user.id, status: ProgressStatus.COMPLETED },
-        select: { itemId: true },
-      }),
-      prisma.report.findMany({
-        where: {
-          userId: user.id,
-          weekStart: { gte: weekStart, lt: weekEnd },
-        },
-        orderBy: { createdAt: "desc" },
-      }),
-      user.teamId
-        ? prisma.githubEvent.findMany({
-            where: { teamId: user.teamId },
-            orderBy: { occurredAt: "desc" },
-            take: 5,
-          })
-        : Promise.resolve([]),
-    ]);
+  // Son 8 haftanın başlangıç tarihleri (kişisel ritim grafiği için)
+  const eightWeeksAgo = new Date(weekStart);
+  eightWeeksAgo.setUTCDate(eightWeeksAgo.getUTCDate() - 7 * 7);
+
+  const [
+    tracks,
+    userProgress,
+    thisWeekReports,
+    recentReports8w,
+    recentUserEvents8w,
+    recentTeamEvents,
+    announcement,
+    latestMeeting,
+  ] = await Promise.all([
+    prisma.learningTrack.findMany({
+      include: { items: { select: { id: true } } },
+      orderBy: { order: "asc" },
+    }),
+    prisma.learningProgress.findMany({
+      where: { userId: user.id, status: ProgressStatus.COMPLETED },
+      select: { itemId: true, completedAt: true },
+    }),
+    prisma.report.findMany({
+      where: {
+        userId: user.id,
+        weekStart: { gte: weekStart, lt: weekEnd },
+      },
+      orderBy: { createdAt: "desc" },
+    }),
+    prisma.report.findMany({
+      where: { userId: user.id, weekStart: { gte: eightWeeksAgo } },
+      select: { weekStart: true },
+    }),
+    prisma.githubEvent.findMany({
+      where: { userId: user.id, occurredAt: { gte: eightWeeksAgo } },
+      select: { occurredAt: true },
+    }),
+    user.teamId
+      ? prisma.githubEvent.findMany({
+          where: { teamId: user.teamId },
+          orderBy: { occurredAt: "desc" },
+          take: 5,
+        })
+      : Promise.resolve([]),
+    prisma.announcement.findFirst({
+      where: { active: true },
+      orderBy: { updatedAt: "desc" },
+    }),
+    prisma.meeting.findFirst({
+      orderBy: { occurredAt: "desc" },
+      select: { id: true, title: true, occurredAt: true, decisions: true },
+    }),
+  ]);
 
   const completedSet = new Set(userProgress.map((p) => p.itemId));
 
+  // Son 8 hafta kişisel aktivite ritmi (rekabetsiz, sadece kendi verisi)
+  const rhythmWeeks = Array.from({ length: 8 }, (_, idx) => {
+    const start = new Date(eightWeeksAgo);
+    start.setUTCDate(start.getUTCDate() + idx * 7);
+    const end = new Date(start);
+    end.setUTCDate(end.getUTCDate() + 7);
+
+    const reportsCount = recentReports8w.filter(
+      (r) => r.weekStart >= start && r.weekStart < end,
+    ).length;
+    const completedCount = userProgress.filter(
+      (p) => p.completedAt && p.completedAt >= start && p.completedAt < end,
+    ).length;
+    const ghCount = recentUserEvents8w.filter(
+      (e) => e.occurredAt >= start && e.occurredAt < end,
+    ).length;
+
+    const score = reportsCount * 2 + completedCount + ghCount;
+    return {
+      key: start.toISOString(),
+      label: formatWeekRangeTR(start),
+      shortLabel: new Intl.DateTimeFormat("tr-TR", {
+        day: "numeric",
+        month: "short",
+        timeZone: "UTC",
+      }).format(start),
+      reportsCount,
+      completedCount,
+      ghCount,
+      score,
+    };
+  });
+
+  const maxScore = Math.max(4, ...rhythmWeeks.map((w) => w.score));
+
   return (
     <div className="space-y-8">
+      {announcement && announcement.message.trim().length > 0 && (
+        <div className="rounded-xl bg-brand-yellow/20 border border-brand-yellow/70 px-4 py-3 flex flex-wrap items-center justify-between gap-3 text-sm text-ink">
+          <div className="flex items-center gap-2.5 min-w-0">
+            <Megaphone className="w-4 h-4 shrink-0 text-ink" />
+            <span className="font-medium">{announcement.message}</span>
+          </div>
+          {announcement.linkUrl && (
+            <a
+              href={announcement.linkUrl}
+              target="_blank"
+              rel="noreferrer"
+              className="inline-flex items-center gap-1 text-xs font-semibold underline underline-offset-4 shrink-0"
+            >
+              Detay
+              <ExternalLink className="w-3 h-3" />
+            </a>
+          )}
+        </div>
+      )}
+
       <header className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 pb-6 border-b border-line">
         <div>
           <h1 className="font-display text-2xl sm:text-3xl font-bold tracking-tight text-ink">
@@ -93,16 +182,27 @@ export default async function ParticipantDashboardPage() {
             <span>Eğitim ilerlemen</span>
             <BookOpen className="w-4 h-4" />
           </div>
-          <div className="space-y-2 mt-1">
+          <div className="space-y-2.5 mt-1">
             {tracks.map((track) => {
               const total = track.items.length;
-              const done = track.items.filter((i) => completedSet.has(i.id)).length;
+              const done = track.items.filter((i) =>
+                completedSet.has(i.id),
+              ).length;
+              const pct = total > 0 ? Math.round((done / total) * 100) : 0;
               return (
-                <div key={track.id} className="flex items-center justify-between text-sm">
-                  <span className="text-ink font-medium">{track.title}</span>
-                  <span className="font-mono text-xs text-ink-muted">
-                    {done} / {total}
-                  </span>
+                <div key={track.id} className="space-y-1">
+                  <div className="flex items-center justify-between text-xs">
+                    <span className="text-ink font-medium">{track.title}</span>
+                    <span className="font-mono text-ink-muted">
+                      {done} / {total} (%{pct})
+                    </span>
+                  </div>
+                  <div className="w-full h-1.5 rounded-full bg-canvas overflow-hidden">
+                    <div
+                      className="h-full bg-brand-yellow rounded-full"
+                      style={{ width: `${pct}%` }}
+                    />
+                  </div>
                 </div>
               );
             })}
@@ -135,6 +235,69 @@ export default async function ParticipantDashboardPage() {
           )}
         </div>
       </section>
+
+      <section className="bg-panel border border-line rounded-xl p-5 space-y-4">
+        <div className="flex flex-wrap items-baseline justify-between gap-2">
+          <div>
+            <h2 className="font-display text-base font-semibold text-ink">
+              Kişisel Ritim (Son 8 Hafta)
+            </h2>
+            <p className="text-xs text-ink-muted mt-0.5">
+              Yalnızca senin gördüğün haftalık devamlılık görünümü — rapor, tamamlanan konu ve GitHub hareketlerin.
+            </p>
+          </div>
+        </div>
+
+        <div className="grid grid-cols-8 gap-2 items-end h-28 pt-2">
+          {rhythmWeeks.map((w, idx) => {
+            const heightPct =
+              w.score === 0
+                ? 8
+                : Math.max(20, Math.round((w.score / maxScore) * 100));
+            const isCurrent = idx === rhythmWeeks.length - 1;
+
+            return (
+              <div
+                key={w.key}
+                title={`${w.label}: ${w.reportsCount} rapor, ${w.completedCount} konu, ${w.ghCount} GitHub`}
+                className="flex flex-col items-center gap-1.5 h-full justify-end"
+              >
+                <div className="w-full flex-1 flex items-end">
+                  <div
+                    className={`w-full rounded-md transition-all ${
+                      w.score === 0
+                        ? "bg-canvas border border-line"
+                        : isCurrent
+                          ? "bg-brand-yellow"
+                          : "bg-status-ok/75"
+                    }`}
+                    style={{ height: `${heightPct}%` }}
+                  />
+                </div>
+                <span className="text-[10px] font-mono text-ink-muted truncate max-w-full">
+                  {w.shortLabel}
+                </span>
+              </div>
+            );
+          })}
+        </div>
+      </section>
+
+      {latestMeeting && latestMeeting.decisions && (
+        <section className="bg-panel border border-line rounded-xl p-5 space-y-2">
+          <div className="flex items-center justify-between gap-2">
+            <h2 className="font-display text-sm font-semibold text-ink">
+              Son Toplantı Kararları: {latestMeeting.title}
+            </h2>
+            <span className="text-xs text-ink-muted">
+              {formatDateTR(latestMeeting.occurredAt)}
+            </span>
+          </div>
+          <p className="text-xs text-ink-muted whitespace-pre-wrap leading-relaxed">
+            {latestMeeting.decisions}
+          </p>
+        </section>
+      )}
 
       {user.team && (
         <section className="bg-panel border border-line rounded-xl p-5">

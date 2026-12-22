@@ -40,6 +40,7 @@ export default async function AdminTeamsPage() {
           projectName: t.projectName,
           description: t.description,
           githubRepo: t.githubRepo,
+          demoUrl: t.demoUrl,
           members: t.members,
           recentEvents: t.githubEvents.map((ev) => ({
             id: ev.id,

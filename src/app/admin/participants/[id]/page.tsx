@@ -1,0 +1,307 @@
+import Image from "next/image";
+import Link from "next/link";
+import { notFound } from "next/navigation";
+import { ProgressStatus } from "@prisma/client";
+import { ArrowLeft, ExternalLink } from "lucide-react";
+import { AdminParticipantNote } from "@/components/admin-participant-note";
+import { MarkdownView } from "@/components/markdown-view";
+import { groupItemsByTitle } from "@/lib/curriculum-ui";
+import { formatDateTimeTR, formatDateTR, formatWeekRangeTR } from "@/lib/dates";
+import { prisma } from "@/lib/prisma";
+
+const ATTENDANCE_LABELS: Record<string, string> = {
+  PRESENT: "Katıldı",
+  LATE: "Geç",
+  EXCUSED: "Mazeretli",
+  ABSENT: "Katılmadı",
+};
+
+export default async function AdminParticipantDetailPage(props: {
+  params: Promise<{ id: string }>;
+}) {
+  const { id } = await props.params;
+
+  const [participant, tracks] = await Promise.all([
+    prisma.user.findUnique({
+      where: { id },
+      include: {
+        team: true,
+        progress: true,
+        reports: {
+          orderBy: { createdAt: "desc" },
+          take: 30,
+        },
+        githubEvents: {
+          orderBy: { occurredAt: "desc" },
+          take: 25,
+        },
+        meetingAttendances: {
+          include: {
+            meeting: { select: { id: true, title: true, occurredAt: true } },
+          },
+          orderBy: { meeting: { occurredAt: "desc" } },
+          take: 15,
+        },
+      },
+    }),
+    prisma.learningTrack.findMany({
+      include: {
+        items: { orderBy: [{ order: "asc" }, { createdAt: "asc" }] },
+      },
+      orderBy: { order: "asc" },
+    }),
+  ]);
+
+  if (!participant) {
+    notFound();
+  }
+
+  const progressMap = new Map(
+    participant.progress.map((p) => [p.itemId, p.status]),
+  );
+
+  return (
+    <div className="space-y-8">
+      <header className="pb-6 border-b border-line space-y-4">
+        <Link
+          href="/admin/participants"
+          className="inline-flex items-center gap-1.5 text-xs text-ink-muted hover:text-ink"
+        >
+          <ArrowLeft className="w-3.5 h-3.5" />
+          Katılımcılara dön
+        </Link>
+
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+          <div className="flex items-center gap-3.5">
+            {participant.avatarUrl ? (
+              <Image
+                src={participant.avatarUrl}
+                alt={participant.githubUsername}
+                width={52}
+                height={52}
+                className="rounded-full border border-line"
+              />
+            ) : (
+              <div className="w-12 h-12 rounded-full bg-brand-yellow text-brand-ink font-display font-bold flex items-center justify-center">
+                {participant.githubUsername.slice(0, 2).toUpperCase()}
+              </div>
+            )}
+            <div>
+              <h1 className="font-display text-2xl font-bold tracking-tight text-ink">
+                {participant.name ?? participant.githubUsername}
+              </h1>
+              <div className="flex flex-wrap items-center gap-3 text-xs text-ink-muted mt-0.5">
+                <a
+                  href={`https://github.com/${participant.githubUsername}`}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="font-mono hover:underline text-ink"
+                >
+                  @{participant.githubUsername}
+                </a>
+                {participant.team && (
+                  <span>
+                    {participant.team.name} ({participant.team.projectName})
+                  </span>
+                )}
+                <span>Son aktivite: {formatDateTR(participant.lastActiveAt)}</span>
+              </div>
+            </div>
+          </div>
+
+          {participant.personalRepoUrl && (
+            <a
+              href={participant.personalRepoUrl}
+              target="_blank"
+              rel="noreferrer"
+              className="inline-flex items-center gap-1.5 rounded-lg border border-line bg-panel px-3 py-1.5 text-xs font-mono text-ink hover:underline self-start"
+            >
+              Kişisel Repo
+              <ExternalLink className="w-3 h-3" />
+            </a>
+          )}
+        </div>
+
+        {participant.statusNote && (
+          <div className="rounded-lg bg-brand-yellow/15 border border-brand-yellow/50 px-4 py-2.5 text-xs text-ink">
+            <span className="font-semibold">Katılımcı durum notu:</span>{" "}
+            {participant.statusNote}
+          </div>
+        )}
+      </header>
+
+      <AdminParticipantNote
+        userId={participant.id}
+        initialNote={participant.adminNote}
+      />
+
+      <section className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+        {tracks.map((track) => {
+          const total = track.items.length;
+          const done = track.items.filter(
+            (i) => progressMap.get(i.id) === ProgressStatus.COMPLETED,
+          ).length;
+          const pct = total > 0 ? Math.round((done / total) * 100) : 0;
+          const groups = groupItemsByTitle(track.items);
+
+          return (
+            <div
+              key={track.id}
+              className="bg-panel border border-line rounded-xl p-5 space-y-4"
+            >
+              <div className="flex items-baseline justify-between gap-2">
+                <h2 className="font-display text-base font-semibold text-ink">
+                  {track.title}
+                </h2>
+                <span className="font-mono text-xs text-ink-muted">
+                  {done} / {total} (%{pct})
+                </span>
+              </div>
+
+              <div className="w-full h-2 rounded-full bg-canvas overflow-hidden">
+                <div
+                  className="h-full bg-status-ok rounded-full transition-all"
+                  style={{ width: `${pct}%` }}
+                />
+              </div>
+
+              <ul className="space-y-1.5 max-h-64 overflow-y-auto pr-1">
+                {groups.map((grp) => {
+                  const grpDone = grp.items.filter(
+                    (i) => progressMap.get(i.id) === ProgressStatus.COMPLETED,
+                  ).length;
+                  const grpInProg = grp.items.filter(
+                    (i) => progressMap.get(i.id) === ProgressStatus.IN_PROGRESS,
+                  ).length;
+
+                  return (
+                    <li
+                      key={grp.name}
+                      className="flex items-center justify-between gap-3 text-xs py-1 border-b border-line/50 last:border-b-0"
+                    >
+                      <span className="text-ink truncate">{grp.name}</span>
+                      <span className="font-mono text-ink-muted shrink-0">
+                        {grpDone}/{grp.items.length}
+                        {grpInProg > 0 ? ` (+${grpInProg} devam)` : ""}
+                      </span>
+                    </li>
+                  );
+                })}
+              </ul>
+            </div>
+          );
+        })}
+      </section>
+
+      <section className="space-y-4">
+        <h2 className="font-display text-lg font-semibold text-ink">
+          Raporlar ({participant.reports.length})
+        </h2>
+
+        {participant.reports.length === 0 ? (
+          <div className="bg-panel border border-line rounded-xl p-5 text-sm text-ink-muted">
+            Henüz rapor gönderilmedi.
+          </div>
+        ) : (
+          <div className="space-y-3">
+            {participant.reports.map((r) => (
+              <article
+                key={r.id}
+                className="bg-panel border border-line rounded-xl p-5 space-y-2.5"
+              >
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <h3 className="font-display text-sm font-semibold text-ink">
+                    {r.title}
+                  </h3>
+                  <span className="text-xs text-ink-muted">
+                    {formatWeekRangeTR(r.weekStart)} — {formatDateTimeTR(r.createdAt)}
+                  </span>
+                </div>
+                <MarkdownView content={r.content} />
+                {r.blockers && (
+                  <div className="rounded-lg bg-brand-yellow/15 border border-brand-yellow/50 px-3 py-2 text-xs text-ink">
+                    <span className="font-semibold">Takıldığı yer:</span> {r.blockers}
+                  </div>
+                )}
+              </article>
+            ))}
+          </div>
+        )}
+      </section>
+
+      <section className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+        <div className="bg-panel border border-line rounded-xl p-5 space-y-3">
+          <h2 className="font-display text-base font-semibold text-ink">
+            GitHub Hareketleri ({participant.githubEvents.length})
+          </h2>
+          {participant.githubEvents.length === 0 ? (
+            <p className="text-xs text-ink-muted">
+              Eşleşmiş GitHub hareketi henüz yok.
+            </p>
+          ) : (
+            <ul className="divide-y divide-line">
+              {participant.githubEvents.map((ev) => (
+                <li
+                  key={ev.id}
+                  className="py-2 flex items-center justify-between gap-3 text-xs"
+                >
+                  <div className="flex items-center gap-2 min-w-0">
+                    <span className="font-mono px-1.5 py-0.5 rounded bg-canvas border border-line text-ink-muted shrink-0">
+                      {ev.eventType}
+                    </span>
+                    <a
+                      href={ev.url}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="text-ink hover:underline truncate"
+                    >
+                      {ev.title}
+                    </a>
+                  </div>
+                  <span className="text-ink-muted shrink-0">
+                    {formatDateTR(ev.occurredAt)}
+                  </span>
+                </li>
+              ))}
+            </ul>
+          )}
+        </div>
+
+        <div className="bg-panel border border-line rounded-xl p-5 space-y-3">
+          <h2 className="font-display text-base font-semibold text-ink">
+            Toplantı Katılımı ({participant.meetingAttendances.length})
+          </h2>
+          {participant.meetingAttendances.length === 0 ? (
+            <p className="text-xs text-ink-muted">
+              Henüz kayıtlı toplantı yoklaması yok.
+            </p>
+          ) : (
+            <ul className="divide-y divide-line">
+              {participant.meetingAttendances.map((att) => (
+                <li
+                  key={att.id}
+                  className="py-2 flex items-center justify-between gap-3 text-xs"
+                >
+                  <span className="text-ink truncate">
+                    {att.meeting.title} ({formatDateTR(att.meeting.occurredAt)})
+                  </span>
+                  <span
+                    className={`px-2 py-0.5 rounded-full border shrink-0 ${
+                      att.status === "PRESENT"
+                        ? "border-status-ok/40 text-status-ok bg-status-ok/10"
+                        : att.status === "ABSENT"
+                          ? "border-status-alert/40 text-status-alert bg-status-alert/10"
+                          : "border-line text-ink-muted bg-canvas"
+                    }`}
+                  >
+                    {ATTENDANCE_LABELS[att.status] ?? att.status}
+                  </span>
+                </li>
+              ))}
+            </ul>
+          )}
+        </div>
+      </section>
+    </div>
+  );
+}

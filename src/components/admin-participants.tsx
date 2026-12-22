@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { ExternalLink, Trash2, UserPlus } from "lucide-react";
 
@@ -170,7 +171,12 @@ export function AdminParticipantsClient({
                   <tr key={u.id} className="align-top">
                     <td className="py-3 px-4">
                       <div className="font-medium text-ink">
-                        {u.name ?? u.githubUsername}
+                        <Link
+                          href={`/admin/participants/${u.id}`}
+                          className="hover:underline underline-offset-4"
+                        >
+                          {u.name ?? u.githubUsername}
+                        </Link>
                         {u.role === "ADMIN" && (
                           <span className="ml-2 text-[11px] px-1.5 py-0.5 rounded bg-brand-yellow text-brand-ink font-semibold">
                             Admin

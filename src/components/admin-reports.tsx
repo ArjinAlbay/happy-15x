@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { Check, ExternalLink } from "lucide-react";
+import { MarkdownView } from "./markdown-view";
 
 interface AdminReportItem {
   id: string;
@@ -123,9 +124,7 @@ export function AdminReportsClient({
                 </div>
               </div>
 
-              <p className="text-sm text-ink whitespace-pre-wrap leading-relaxed max-w-3xl">
-                {r.content}
-              </p>
+              <MarkdownView content={r.content} />
 
               {r.links.length > 0 && (
                 <div className="flex flex-wrap gap-2">

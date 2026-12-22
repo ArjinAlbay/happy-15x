@@ -24,6 +24,20 @@ const patchTeamSchema = z.object({
         : `${(process.env.GITHUB_ORG ?? "happyhackingspace").toLowerCase()}/${cleaned.toLowerCase()}`;
     })
     .optional(),
+  demoUrl: z
+    .string()
+    .trim()
+    .max(300)
+    .nullable()
+    .refine(
+      (v) =>
+        v === null ||
+        v === "" ||
+        v.startsWith("https://") ||
+        v.startsWith("http://"),
+      "Demo linki https:// ile başlamalıdır.",
+    )
+    .optional(),
 });
 
 export async function PATCH(
@@ -53,6 +67,9 @@ export async function PATCH(
           : {}),
         ...(parsed.data.githubRepo !== undefined
           ? { githubRepo: parsed.data.githubRepo }
+          : {}),
+        ...(parsed.data.demoUrl !== undefined
+          ? { demoUrl: parsed.data.demoUrl || null }
           : {}),
       },
     });

@@ -1,6 +1,7 @@
 import { ProgressStatus } from "@prisma/client";
 import { ReportComposer } from "@/components/report-composer";
 import { requireUser } from "@/lib/auth";
+import { parseCurriculumTitle } from "@/lib/curriculum-ui";
 import { formatDateTimeTR, formatWeekRangeTR, getWeekStart } from "@/lib/dates";
 import { prisma } from "@/lib/prisma";
 
@@ -8,31 +9,38 @@ export default async function ReportsPage() {
   const user = await requireUser();
   const weekStart = getWeekStart();
 
-  const [completedProgress, recentEvents, reports] = await Promise.all([
-    prisma.learningProgress.findMany({
-      where: { userId: user.id, status: ProgressStatus.COMPLETED },
-      include: {
-        item: {
-          include: { track: { select: { title: true } } },
+  const [allItems, completedProgress, recentEvents, reports] =
+    await Promise.all([
+      prisma.learningItem.findMany({
+        include: { track: { select: { title: true } } },
+        orderBy: [{ track: { order: "asc" } }, { order: "asc" }],
+      }),
+      prisma.learningProgress.findMany({
+        where: { userId: user.id, status: ProgressStatus.COMPLETED },
+        select: { itemId: true },
+      }),
+      prisma.githubEvent.findMany({
+        where: {
+          userId: user.id,
+          occurredAt: { gte: weekStart },
         },
-      },
-      orderBy: { completedAt: "desc" },
-      take: 20,
-    }),
-    prisma.githubEvent.findMany({
-      where: {
-        userId: user.id,
-        occurredAt: { gte: weekStart },
-      },
-      orderBy: { occurredAt: "desc" },
-      take: 8,
-    }),
-    prisma.report.findMany({
-      where: { userId: user.id },
-      orderBy: [{ weekStart: "desc" }, { createdAt: "desc" }],
-      take: 40,
-    }),
-  ]);
+        orderBy: { occurredAt: "desc" },
+        take: 8,
+      }),
+      prisma.report.findMany({
+        where: { userId: user.id },
+        orderBy: [{ weekStart: "desc" }, { createdAt: "desc" }],
+        take: 40,
+      }),
+    ]);
+
+  const completedSet = new Set(completedProgress.map((p) => p.itemId));
+  const labelByItemId = new Map(
+    allItems.map((it) => [
+      it.id,
+      `${it.track.title}: ${parseCurriculumTitle(it.title).label}`,
+    ]),
+  );
 
   return (
     <div className="space-y-6">
@@ -41,16 +49,18 @@ export default async function ReportsPage() {
           Raporlarım
         </h1>
         <p className="text-sm text-ink-muted mt-1">
-          Bitirdiğin eğitim adımlarını, okuma notlarını veya proje ilerlemeni serbestçe yaz.
+          Bitirdiğin eğitim adımlarını seçip raporunu gönder; seçtiğin konular otomatik tamamlandı olarak işaretlenir.
         </p>
       </header>
 
       <ReportComposer
         currentWeekLabel={formatWeekRangeTR(weekStart)}
-        completedOptions={completedProgress.map((p) => ({
-          id: p.item.id,
-          title: p.item.title,
-          trackTitle: p.item.track.title,
+        learningOptions={allItems.map((item) => ({
+          id: item.id,
+          title: parseCurriculumTitle(item.title).label,
+          groupTitle: item.groupTitle,
+          trackTitle: item.track.title,
+          completed: completedSet.has(item.id),
         }))}
         recentGithubHints={recentEvents.map((e) => ({
           title: e.title,
@@ -63,6 +73,9 @@ export default async function ReportsPage() {
           weekLabel: formatWeekRangeTR(r.weekStart),
           title: r.title,
           content: r.content,
+          completedItemLabels: r.completedItemIds
+            .map((id) => labelByItemId.get(id))
+            .filter((x): x is string => Boolean(x)),
           links: r.links,
           blockers: r.blockers,
           adminNote: r.adminNote,

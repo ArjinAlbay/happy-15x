@@ -40,6 +40,20 @@ enum GithubEventType {
   ISSUE
 }
 
+enum AttendanceStatus {
+  PRESENT
+  LATE
+  EXCUSED
+  ABSENT
+}
+
+enum ResourceCategory {
+  PYTHON
+  COMPUTER_SCIENCE
+  PROJECT
+  GENERAL
+}
+
 model User {
   id              String     @id @default(cuid())
   githubId        String?    @unique
@@ -53,13 +67,16 @@ model User {
   team            Team?      @relation(fields: [teamId], references: [id], onDelete: SetNull)
   personalRepoUrl String?
   statusNote      String?
+  adminNote       String?    @db.Text
   lastActiveAt    DateTime?
   createdAt       DateTime   @default(now())
   updatedAt       DateTime   @updatedAt
 
-  progress     LearningProgress[]
-  reports      Report[]
-  githubEvents GithubEvent[]
+  progress           LearningProgress[]
+  reports            Report[]
+  githubEvents       GithubEvent[]
+  meetingAttendances MeetingAttendance[]
+  resources          Resource[]
 
   @@index([teamId])
   @@index([role, status])
@@ -71,6 +88,7 @@ model Team {
   projectName String
   description String?
   githubRepo  String?  @unique
+  demoUrl     String?
   createdAt   DateTime @default(now())
   updatedAt   DateTime @updatedAt
 
@@ -173,4 +191,55 @@ model AiBriefing {
   createdAt       DateTime @default(now())
 
   @@index([weekStart])
+}
+
+model Announcement {
+  id        String   @id @default(cuid())
+  message   String   @db.Text
+  linkUrl   String?
+  active    Boolean  @default(true)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+model Meeting {
+  id           String   @id @default(cuid())
+  title        String
+  occurredAt   DateTime
+  notes        String?  @db.Text
+  decisions    String?  @db.Text
+  privateNotes String?  @db.Text
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  attendances MeetingAttendance[]
+
+  @@index([occurredAt])
+}
+
+model MeetingAttendance {
+  id        String           @id @default(cuid())
+  meetingId String
+  meeting   Meeting          @relation(fields: [meetingId], references: [id], onDelete: Cascade)
+  userId    String
+  user      User             @relation(fields: [userId], references: [id], onDelete: Cascade)
+  status    AttendanceStatus @default(PRESENT)
+  updatedAt DateTime         @updatedAt
+
+  @@unique([meetingId, userId])
+  @@index([userId])
+}
+
+model Resource {
+  id        String           @id @default(cuid())
+  userId    String
+  user      User             @relation(fields: [userId], references: [id], onDelete: Cascade)
+  title     String
+  url       String
+  category  ResourceCategory @default(GENERAL)
+  note      String?          @db.Text
+  createdAt DateTime         @default(now())
+
+  @@index([category, createdAt])
+  @@index([userId])
 }

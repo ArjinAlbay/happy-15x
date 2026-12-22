@@ -10,6 +10,7 @@ interface TeamView {
   projectName: string;
   description: string | null;
   githubRepo: string | null;
+  demoUrl: string | null;
   members: Array<{ id: string; githubUsername: string; name: string | null }>;
   recentEvents: Array<{
     id: string;
@@ -32,7 +33,13 @@ export function AdminTeamsClient({
   const [name, setName] = useState("");
   const [projectName, setProjectName] = useState("");
   const [githubRepo, setGithubRepo] = useState("");
+  const [demoUrl, setDemoUrl] = useState("");
   const [description, setDescription] = useState("");
+  const [demoEdits, setDemoEdits] = useState<Record<string, string>>(() => {
+    const m: Record<string, string> = {};
+    for (const t of teams) m[t.id] = t.demoUrl ?? "";
+    return m;
+  });
   const [saving, setSaving] = useState(false);
   const [syncingId, setSyncingId] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -46,7 +53,13 @@ export function AdminTeamsClient({
       const res = await fetch("/api/admin/teams", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ name, projectName, githubRepo, description }),
+        body: JSON.stringify({
+          name,
+          projectName,
+          githubRepo,
+          demoUrl,
+          description,
+        }),
       });
       const data = await res.json();
       if (!res.ok) {
@@ -55,6 +68,7 @@ export function AdminTeamsClient({
         setName("");
         setProjectName("");
         setGithubRepo("");
+        setDemoUrl("");
         setDescription("");
         router.refresh();
       }
@@ -86,6 +100,22 @@ export function AdminTeamsClient({
       }
     } finally {
       setSyncingId(null);
+    }
+  }
+
+  async function saveDemoUrl(teamId: string) {
+    setSyncMessage(null);
+    const res = await fetch(`/api/admin/teams/${teamId}`, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ demoUrl: demoEdits[teamId] ?? "" }),
+    });
+    const data = await res.json();
+    if (!res.ok) {
+      setSyncMessage(data.error ?? "Demo URL kaydedilemedi.");
+    } else {
+      setSyncMessage("Canlı demo linki güncellendi.");
+      router.refresh();
     }
   }
 
@@ -131,13 +161,20 @@ export function AdminTeamsClient({
           />
         </div>
 
-        <div className="flex flex-col sm:flex-row gap-3">
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
           <input
             type="text"
             value={description}
             onChange={(e) => setDescription(e.target.value)}
             placeholder="Kısa proje açıklaması (opsiyonel)"
-            className="flex-1 rounded-lg border border-line bg-canvas px-3 py-2 text-sm text-ink placeholder:text-ink-muted/70"
+            className="rounded-lg border border-line bg-canvas px-3 py-2 text-sm text-ink placeholder:text-ink-muted/70"
+          />
+          <input
+            type="url"
+            value={demoUrl}
+            onChange={(e) => setDemoUrl(e.target.value)}
+            placeholder="Canlı demo URL (opsiyonel — Showcase için)"
+            className="rounded-lg border border-line bg-canvas px-3 py-2 text-sm text-ink placeholder:text-ink-muted/70"
           />
           <button
             type="submit"
@@ -198,6 +235,27 @@ export function AdminTeamsClient({
                         ? team.members.map((m) => `@${m.githubUsername}`).join(", ")
                         : "Henüz yok"}
                     </span>
+                  </div>
+                  <div className="flex flex-wrap items-center gap-2 mt-3">
+                    <input
+                      type="url"
+                      value={demoEdits[team.id] ?? ""}
+                      onChange={(e) =>
+                        setDemoEdits((cur) => ({
+                          ...cur,
+                          [team.id]: e.target.value,
+                        }))
+                      }
+                      placeholder="Canlı demo URL (https://...)"
+                      className="rounded-md border border-line bg-canvas px-2.5 py-1 text-xs text-ink w-64"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => saveDemoUrl(team.id)}
+                      className="rounded-md border border-line bg-canvas hover:bg-brand-yellow/30 px-2.5 py-1 text-xs text-ink font-medium"
+                    >
+                      Demo Linkini Kaydet
+                    </button>
                   </div>
                 </div>
 
