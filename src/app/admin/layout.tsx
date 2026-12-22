@@ -9,5 +9,9 @@ export default async function AdminLayout({
   children: React.ReactNode;
 }) {
   const admin = await requireAdmin();
-  return <AppShell user={admin}>{children}</AppShell>;
+  return (
+    <AppShell user={admin} viewMode="admin">
+      {children}
+    </AppShell>
+  );
 }
