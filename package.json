@@ -18,7 +18,7 @@
     "@prisma/client": "^6.5.0",
     "lucide-react": "^0.487.0",
     "next": "^15.2.4",
-    "next-auth": "5.0.0-beta.25",
+    "next-auth": "5.0.0-beta.32",
     "react": "^19.0.0",
     "react-dom": "^19.0.0",
     "zod": "^3.24.2"
@@ -31,13 +31,19 @@
     "autoprefixer": "^10.4.21",
     "eslint": "^9.22.0",
     "eslint-config-next": "^15.2.4",
-    "postcss": "^8.5.3",
+    "postcss": "^8.5.35",
     "prisma": "^6.5.0",
     "tailwindcss": "^3.4.17",
     "tsx": "^4.19.3",
     "typescript": "^5.8.2"
   },
   "pnpm": {
+    "overrides": {
+      "@auth/core": ">=0.41.3",
+      "postcss": ">=8.5.35",
+      "effect": ">=3.22.1 <4.0.0",
+      "deepmerge-ts": ">=8.0.0"
+    },
     "onlyBuiltDependencies": [
       "@prisma/client",
       "@prisma/engines",

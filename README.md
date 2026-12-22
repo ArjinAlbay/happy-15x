@@ -45,3 +45,15 @@ Happy Hacking Space 15X yazılım eğitimi programı için güven odaklı, düş
 ```bash
 curl -H "Authorization: Bearer $ADMIN_API_KEY" http://localhost:3000/api/admin/summary
 ```
+
+## Vercel + Supabase Deploy (`happy15x.happyhacking.space`)
+
+1. Vercel ortam değişkenlerine ekle:
+   - `DATABASE_URL`: Supabase **Transaction Pooler** bağlantısı (`:6543`, `?pgbouncer=true` ile)
+   - `DIRECT_URL`: Supabase **Session / Direct** bağlantısı (`:5432`)
+   - `AUTH_SECRET`, `AUTH_URL=https://happy15x.happyhacking.space`
+   - `AUTH_GITHUB_ID`, `AUTH_GITHUB_SECRET`, `ADMIN_GITHUB_USERNAMES`
+   - `GITHUB_ORG=happyhackingspace`, `GITHUB_WEBHOOK_SECRET`, (opsiyonel) `GITHUB_SYNC_TOKEN`, `ADMIN_API_KEY`
+2. GitHub App / OAuth Callback URL: `https://happy15x.happyhacking.space/api/auth/callback/github`
+3. GitHub Webhook URL: `https://happy15x.happyhacking.space/api/webhooks/github`
+
