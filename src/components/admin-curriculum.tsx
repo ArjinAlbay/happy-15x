@@ -2,7 +2,20 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
-import { ChevronDown, ExternalLink, Plus, Trash2 } from "lucide-react";
+import {
+  BookOpen,
+  ChevronDown,
+  ChevronRight,
+  Code2,
+  ExternalLink,
+  Plus,
+  Trash2,
+} from "lucide-react";
+import {
+  badgeClassName,
+  groupItemsByTitle,
+  parseCurriculumTitle,
+} from "@/lib/curriculum-ui";
 
 interface TrackWithItems {
   id: string;
@@ -15,22 +28,6 @@ interface TrackWithItems {
     resourceUrl: string | null;
     targetWeek: number | null;
   }>;
-}
-
-function groupByTitle(items: TrackWithItems["items"]) {
-  const groups: Array<{ name: string; items: TrackWithItems["items"] }> = [];
-  const map = new Map<string, number>();
-  for (const item of items) {
-    const name = item.groupTitle?.trim() || "Genel";
-    const idx = map.get(name);
-    if (idx !== undefined) {
-      groups[idx].items.push(item);
-    } else {
-      map.set(name, groups.length);
-      groups.push({ name, items: [item] });
-    }
-  }
-  return groups;
 }
 
 export function AdminCurriculumClient({
@@ -91,7 +88,7 @@ export function AdminCurriculumClient({
   }
 
   return (
-    <div className="space-y-8">
+    <div className="space-y-6">
       <form
         onSubmit={handleAddItem}
         className="bg-panel border border-line rounded-xl p-5 space-y-4"
@@ -120,7 +117,7 @@ export function AdminCurriculumClient({
             type="text"
             value={groupTitle}
             onChange={(e) => setGroupTitle(e.target.value)}
-            placeholder="Bölüm / Modül (Örn: Chapter 1)"
+            placeholder="Bölüm / Modül (Örn: 1. Python Basics)"
             className="rounded-lg border border-line bg-canvas px-3 py-2 text-sm text-ink placeholder:text-ink-muted/70"
           />
 
@@ -129,7 +126,7 @@ export function AdminCurriculumClient({
             required
             value={title}
             onChange={(e) => setTitle(e.target.value)}
-            placeholder="Alt başlık / adım adı"
+            placeholder="Alt başlık (Örn: [Workshop] ...)"
             className="rounded-lg border border-line bg-canvas px-3 py-2 text-sm text-ink placeholder:text-ink-muted/70"
           />
 
@@ -164,82 +161,121 @@ export function AdminCurriculumClient({
         {error && <p className="text-xs text-status-alert">{error}</p>}
       </form>
 
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 items-start">
-        {tracks.map((track) => {
-          const groups = groupByTitle(track.items);
-          return (
-            <section
-              key={track.id}
-              className="bg-panel border border-line rounded-xl overflow-hidden"
-            >
-              <div className="px-5 py-4 border-b border-line">
-                <h3 className="font-display text-base font-semibold text-ink">
-                  {track.title} ({track.items.length})
-                </h3>
-                {track.description && (
-                  <p className="text-xs text-ink-muted mt-0.5">{track.description}</p>
-                )}
-              </div>
+      <div className="space-y-4">
+        {tracks.map((track, trackIdx) => {
+          const groups = groupItemsByTitle(track.items);
+          const isPython = track.title.toLowerCase().includes("python");
 
-              {groups.length === 0 ? (
-                <div className="p-5 text-xs text-ink-muted">
-                  Henüz adım eklenmedi.
+          return (
+            <details
+              key={track.id}
+              open={trackIdx === 0}
+              className="group/track bg-panel border border-line rounded-xl overflow-hidden"
+            >
+              <summary className="cursor-pointer list-none px-5 py-4 flex items-center justify-between gap-4 hover:bg-canvas/60 transition-colors select-none">
+                <div className="flex items-center gap-3 min-w-0">
+                  <span className="w-4 h-4 rounded-full border border-ink-muted/60 shrink-0" />
+                  {isPython ? (
+                    <Code2 className="w-5 h-5 text-ink shrink-0" />
+                  ) : (
+                    <BookOpen className="w-5 h-5 text-ink shrink-0" />
+                  )}
+                  <h3 className="font-display text-base sm:text-lg font-semibold text-ink truncate">
+                    {track.title}
+                  </h3>
                 </div>
-              ) : (
-                <div className="divide-y divide-line">
-                  {groups.map((grp) => (
-                    <details key={grp.name} className="group">
-                      <summary className="cursor-pointer list-none px-5 py-3 flex items-center justify-between gap-2 text-xs font-semibold text-ink hover:bg-canvas/60">
-                        <span className="flex items-center gap-2 min-w-0 truncate">
-                          <ChevronDown className="w-3.5 h-3.5 text-ink-muted shrink-0 transition-transform group-open:rotate-180" />
-                          <span className="truncate">{grp.name}</span>
-                        </span>
-                        <span className="font-mono text-ink-muted shrink-0">
-                          {grp.items.length}
+                <div className="flex items-center gap-3 shrink-0">
+                  <span className="text-xs sm:text-sm font-mono text-ink-muted">
+                    {track.items.length} adım
+                  </span>
+                  <ChevronDown className="w-4 h-4 text-ink-muted transition-transform group-open/track:rotate-180" />
+                </div>
+              </summary>
+
+              <div className="border-t border-line divide-y divide-line/60">
+                {groups.length === 0 ? (
+                  <div className="px-6 py-5 text-xs text-ink-muted">
+                    Henüz adım eklenmedi.
+                  </div>
+                ) : (
+                  groups.map((grp, grpIdx) => (
+                    <details
+                      key={grp.name}
+                      open={trackIdx === 0 && grpIdx === 0}
+                      className="group/mod"
+                    >
+                      <summary className="cursor-pointer list-none px-5 py-3.5 flex items-center justify-between gap-4 hover:bg-canvas/50 transition-colors select-none">
+                        <div className="flex items-center gap-2.5 min-w-0">
+                          <ChevronRight className="w-4 h-4 text-ink-muted shrink-0 transition-transform group-open/mod:rotate-90" />
+                          <span className="w-4 h-4 rounded-full border border-ink-muted/60 shrink-0" />
+                          <span className="text-sm font-medium text-ink truncate">
+                            {grp.name}
+                          </span>
+                        </div>
+                        <span className="text-xs font-mono text-ink-muted shrink-0">
+                          {grp.items.length} adım
                         </span>
                       </summary>
-                      <ul className="divide-y divide-line border-t border-line bg-canvas/30">
-                        {grp.items.map((item) => (
-                          <li
-                            key={item.id}
-                            className="px-5 py-2.5 flex items-center justify-between gap-3 text-xs"
-                          >
-                            <div className="min-w-0">
-                              <div className="font-medium text-ink truncate">
-                                {item.title}
-                              </div>
-                              <div className="flex items-center gap-2.5 text-[11px] text-ink-muted mt-0.5">
-                                {item.targetWeek && <span>{item.targetWeek}. hafta</span>}
-                                {item.resourceUrl && (
-                                  <a
-                                    href={item.resourceUrl}
-                                    target="_blank"
-                                    rel="noreferrer"
-                                    className="inline-flex items-center gap-1 text-ink hover:underline"
-                                  >
-                                    Kaynak
-                                    <ExternalLink className="w-3 h-3" />
-                                  </a>
-                                )}
-                              </div>
-                            </div>
 
-                            <button
-                              type="button"
-                              onClick={() => deleteItem(item.id)}
-                              title="Adımı sil"
-                              className="p-1 rounded-md text-ink-muted hover:text-status-alert hover:bg-canvas shrink-0"
-                            >
-                              <Trash2 className="w-3.5 h-3.5" />
-                            </button>
-                          </li>
-                        ))}
-                      </ul>
+                      <div className="pl-7 pr-4 pb-3">
+                        <ul className="border-l border-line pl-4 space-y-0.5">
+                          {grp.items.map((item) => {
+                            const parsed = parseCurriculumTitle(item.title);
+                            return (
+                              <li
+                                key={item.id}
+                                className="group/row rounded-lg px-3 py-2 flex items-center justify-between gap-3 hover:bg-canvas transition-colors"
+                              >
+                                <div className="flex items-center gap-2.5 min-w-0">
+                                  <span className="w-3.5 h-3.5 rounded-full border border-ink-muted/50 shrink-0" />
+                                  <span className="text-sm text-ink truncate">
+                                    {parsed.label}
+                                  </span>
+                                  {parsed.badge && (
+                                    <span
+                                      className={`text-[11px] leading-none px-2 py-1 rounded border font-medium shrink-0 ${badgeClassName(parsed.tone)}`}
+                                    >
+                                      {parsed.badge}
+                                    </span>
+                                  )}
+                                  {item.targetWeek && (
+                                    <span className="text-[11px] font-mono text-ink-muted shrink-0">
+                                      H{item.targetWeek}
+                                    </span>
+                                  )}
+                                </div>
+
+                                <div className="flex items-center gap-1.5 shrink-0">
+                                  {item.resourceUrl && (
+                                    <a
+                                      href={item.resourceUrl}
+                                      target="_blank"
+                                      rel="noreferrer"
+                                      title="Kaynağa git"
+                                      className="p-1 rounded text-ink-muted hover:text-ink transition-colors"
+                                    >
+                                      <ExternalLink className="w-3.5 h-3.5" />
+                                    </a>
+                                  )}
+                                  <button
+                                    type="button"
+                                    onClick={() => deleteItem(item.id)}
+                                    title="Adımı sil"
+                                    className="p-1 rounded text-ink-muted hover:text-status-alert transition-colors"
+                                  >
+                                    <Trash2 className="w-3.5 h-3.5" />
+                                  </button>
+                                </div>
+                              </li>
+                            );
+                          })}
+                        </ul>
+                      </div>
                     </details>
-                  ))}
-                </div>
-              )}
-            </section>
+                  ))
+                )}
+              </div>
+            </details>
           );
         })}
       </div>

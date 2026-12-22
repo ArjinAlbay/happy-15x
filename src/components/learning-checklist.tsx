@@ -1,8 +1,21 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useState } from "react";
 import { useRouter } from "next/navigation";
-import { Check, ChevronDown, Circle, Clock, ExternalLink } from "lucide-react";
+import {
+  BookOpen,
+  Check,
+  ChevronDown,
+  ChevronRight,
+  Clock,
+  Code2,
+  ExternalLink,
+} from "lucide-react";
+import {
+  badgeClassName,
+  groupItemsByTitle,
+  parseCurriculumTitle,
+} from "@/lib/curriculum-ui";
 
 interface TrackItemView {
   id: string;
@@ -20,9 +33,32 @@ interface TrackView {
   items: TrackItemView[];
 }
 
+function StatusRing({
+  completed,
+  total,
+}: {
+  completed: number;
+  total: number;
+}) {
+  if (total > 0 && completed === total) {
+    return (
+      <span className="w-4 h-4 rounded-full bg-status-ok text-white inline-flex items-center justify-center shrink-0">
+        <Check className="w-2.5 h-2.5 stroke-[3]" />
+      </span>
+    );
+  }
+  if (completed > 0) {
+    return (
+      <span className="w-4 h-4 rounded-full border-2 border-brand-yellow bg-brand-yellow/25 shrink-0" />
+    );
+  }
+  return (
+    <span className="w-4 h-4 rounded-full border border-ink-muted/60 shrink-0" />
+  );
+}
+
 export function LearningChecklist({ tracks }: { tracks: TrackView[] }) {
   const router = useRouter();
-  const [activeTrackId, setActiveTrackId] = useState<string>(tracks[0]?.id ?? "");
   const [statuses, setStatuses] = useState<
     Record<string, "NOT_STARTED" | "IN_PROGRESS" | "COMPLETED">
   >(() => {
@@ -35,27 +71,6 @@ export function LearningChecklist({ tracks }: { tracks: TrackView[] }) {
     return map;
   });
   const [busyId, setBusyId] = useState<string | null>(null);
-
-  const activeTrack =
-    tracks.find((t) => t.id === activeTrackId) ?? tracks[0] ?? null;
-
-  const grouped = useMemo(() => {
-    if (!activeTrack) return [];
-    const groups: Array<{ name: string; items: TrackItemView[] }> = [];
-    const indexByName = new Map<string, number>();
-
-    for (const item of activeTrack.items) {
-      const name = item.groupTitle?.trim() || "Genel";
-      const existingIdx = indexByName.get(name);
-      if (existingIdx !== undefined) {
-        groups[existingIdx].items.push(item);
-      } else {
-        indexByName.set(name, groups.length);
-        groups.push({ name, items: [item] });
-      }
-    }
-    return groups;
-  }, [activeTrack]);
 
   async function updateStatus(
     itemId: string,
@@ -84,183 +99,187 @@ export function LearningChecklist({ tracks }: { tracks: TrackView[] }) {
   }
 
   return (
-    <div className="space-y-6">
-      <div className="flex flex-wrap gap-2">
-        {tracks.map((track) => {
-          const done = track.items.filter(
-            (i) => statuses[i.id] === "COMPLETED",
-          ).length;
-          const isActive = track.id === activeTrack?.id;
-          return (
-            <button
-              key={track.id}
-              type="button"
-              onClick={() => setActiveTrackId(track.id)}
-              className={`px-4 py-2 rounded-lg text-sm border transition-colors flex items-center gap-2.5 ${
-                isActive
-                  ? "bg-brand-yellow border-ink/15 text-brand-ink font-semibold"
-                  : "bg-panel border-line text-ink-muted hover:text-ink"
-              }`}
-            >
-              <span>{track.title}</span>
-              <span
-                className={`font-mono text-xs ${
-                  isActive ? "text-brand-ink/80" : "text-ink-muted"
-                }`}
-              >
-                {done}/{track.items.length}
-              </span>
-            </button>
-          );
-        })}
-      </div>
+    <div className="space-y-4">
+      {tracks.map((track, trackIdx) => {
+        const groups = groupItemsByTitle(track.items);
+        const trackDone = track.items.filter(
+          (i) => statuses[i.id] === "COMPLETED",
+        ).length;
+        const isPython = track.title.toLowerCase().includes("python");
 
-      {activeTrack && (
-        <div className="space-y-3">
-          {activeTrack.description && (
-            <p className="text-xs text-ink-muted">{activeTrack.description}</p>
-          )}
+        return (
+          <details
+            key={track.id}
+            open={trackIdx === 0}
+            className="group/track bg-panel border border-line rounded-xl overflow-hidden"
+          >
+            <summary className="cursor-pointer list-none px-5 py-4 flex items-center justify-between gap-4 hover:bg-canvas/60 transition-colors select-none">
+              <div className="flex items-center gap-3 min-w-0">
+                <StatusRing completed={trackDone} total={track.items.length} />
+                {isPython ? (
+                  <Code2 className="w-5 h-5 text-ink shrink-0" />
+                ) : (
+                  <BookOpen className="w-5 h-5 text-ink shrink-0" />
+                )}
+                <div className="min-w-0">
+                  <h2 className="font-display text-base sm:text-lg font-semibold text-ink truncate">
+                    {track.title}
+                  </h2>
+                </div>
+              </div>
 
-          {grouped.length === 0 ? (
-            <div className="bg-panel border border-line rounded-xl px-5 py-6 text-sm text-ink-muted">
-              Bu parkurda henüz tanımlı adım yok.
-            </div>
-          ) : (
-            grouped.map((group, idx) => {
-              const groupDone = group.items.filter(
-                (i) => statuses[i.id] === "COMPLETED",
-              ).length;
+              <div className="flex items-center gap-3 shrink-0">
+                <span className="text-xs sm:text-sm text-ink-muted font-mono">
+                  {trackDone} / {track.items.length} tamamlandı
+                </span>
+                <ChevronDown className="w-4 h-4 text-ink-muted transition-transform group-open/track:rotate-180" />
+              </div>
+            </summary>
 
-              return (
-                <details
-                  key={group.name}
-                  open={idx === 0}
-                  className="group bg-panel border border-line rounded-xl overflow-hidden"
-                >
-                  <summary className="cursor-pointer list-none px-5 py-3.5 flex items-center justify-between gap-4 hover:bg-canvas/60 transition-colors">
-                    <div className="flex items-center gap-2.5 min-w-0">
-                      <ChevronDown className="w-4 h-4 text-ink-muted shrink-0 transition-transform group-open:rotate-180" />
-                      <h2 className="font-display text-sm sm:text-base font-semibold text-ink truncate">
-                        {group.name}
-                      </h2>
-                    </div>
-                    <span
-                      className={`font-mono text-xs shrink-0 ${
-                        groupDone === group.items.length && group.items.length > 0
-                          ? "text-status-ok font-medium"
-                          : "text-ink-muted"
-                      }`}
+            <div className="border-t border-line divide-y divide-line/60">
+              {groups.length === 0 ? (
+                <div className="px-6 py-5 text-sm text-ink-muted">
+                  Bu parkurda henüz tanımlı adım yok.
+                </div>
+              ) : (
+                groups.map((grp, grpIdx) => {
+                  const grpDone = grp.items.filter(
+                    (i) => statuses[i.id] === "COMPLETED",
+                  ).length;
+
+                  return (
+                    <details
+                      key={grp.name}
+                      open={trackIdx === 0 && grpIdx === 0}
+                      className="group/mod"
                     >
-                      {groupDone} / {group.items.length}
-                    </span>
-                  </summary>
+                      <summary className="cursor-pointer list-none px-5 py-3.5 flex items-center justify-between gap-4 hover:bg-canvas/50 transition-colors select-none">
+                        <div className="flex items-center gap-2.5 min-w-0">
+                          <ChevronRight className="w-4 h-4 text-ink-muted shrink-0 transition-transform group-open/mod:rotate-90" />
+                          <StatusRing
+                            completed={grpDone}
+                            total={grp.items.length}
+                          />
+                          <span className="text-sm sm:text-[15px] font-medium text-ink truncate">
+                            {grp.name}
+                          </span>
+                        </div>
+                        <span className="text-xs font-mono text-ink-muted shrink-0">
+                          {grpDone} / {grp.items.length} adım
+                        </span>
+                      </summary>
 
-                  <ul className="divide-y divide-line border-t border-line">
-                    {group.items.map((item) => {
-                      const status = statuses[item.id] ?? "NOT_STARTED";
-                      const isBusy = busyId === item.id;
+                      <div className="pl-7 pr-4 pb-3">
+                        <ul className="border-l border-line pl-4 space-y-0.5">
+                          {grp.items.map((item) => {
+                            const status = statuses[item.id] ?? "NOT_STARTED";
+                            const isBusy = busyId === item.id;
+                            const parsed = parseCurriculumTitle(item.title);
 
-                      return (
-                        <li
-                          key={item.id}
-                          className="px-5 py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
-                        >
-                          <div className="flex items-start gap-3 min-w-0">
-                            <button
-                              type="button"
-                              disabled={isBusy}
-                              onClick={() =>
-                                updateStatus(
-                                  item.id,
-                                  status === "COMPLETED"
-                                    ? "NOT_STARTED"
-                                    : "COMPLETED",
-                                )
-                              }
-                              aria-label={`${item.title} durumunu değiştir`}
-                              className={`mt-0.5 w-5 h-5 rounded flex items-center justify-center border shrink-0 transition-colors ${
-                                status === "COMPLETED"
-                                  ? "bg-status-ok border-status-ok text-white"
-                                  : status === "IN_PROGRESS"
-                                    ? "bg-brand-yellow border-ink/25 text-brand-ink"
-                                    : "bg-canvas border-line text-transparent hover:border-ink/40"
-                              }`}
-                            >
-                              {status === "COMPLETED" ? (
-                                <Check className="w-3.5 h-3.5" />
-                              ) : status === "IN_PROGRESS" ? (
-                                <Clock className="w-3 h-3" />
-                              ) : (
-                                <Circle className="w-3 h-3" />
-                              )}
-                            </button>
-
-                            <div className="min-w-0">
-                              <div
-                                className={`text-sm font-medium ${
-                                  status === "COMPLETED"
-                                    ? "line-through text-ink-muted"
-                                    : "text-ink"
-                                }`}
+                            return (
+                              <li
+                                key={item.id}
+                                className="group/row rounded-lg px-3 py-2 flex items-center justify-between gap-3 hover:bg-canvas transition-colors"
                               >
-                                {item.title}
-                              </div>
-                              <div className="flex items-center gap-3 mt-0.5 text-xs text-ink-muted">
-                                {item.targetWeek && (
-                                  <span>Hedef: {item.targetWeek}. hafta</span>
-                                )}
-                                {item.resourceUrl && (
-                                  <a
-                                    href={item.resourceUrl}
-                                    target="_blank"
-                                    rel="noreferrer"
-                                    className="inline-flex items-center gap-1 text-ink hover:underline"
+                                <div className="flex items-center gap-2.5 min-w-0">
+                                  <button
+                                    type="button"
+                                    disabled={isBusy}
+                                    onClick={() =>
+                                      updateStatus(
+                                        item.id,
+                                        status === "COMPLETED"
+                                          ? "NOT_STARTED"
+                                          : "COMPLETED",
+                                      )
+                                    }
+                                    title={
+                                      status === "COMPLETED"
+                                        ? "Tamamlandı işaretini kaldır"
+                                        : "Tamamlandı olarak işaretle"
+                                    }
+                                    aria-label={`${parsed.label} durumunu değiştir`}
+                                    className={`w-4 h-4 rounded-full inline-flex items-center justify-center border shrink-0 transition-colors ${
+                                      status === "COMPLETED"
+                                        ? "bg-status-ok border-status-ok text-white"
+                                        : status === "IN_PROGRESS"
+                                          ? "bg-brand-yellow border-brand-yellow text-brand-ink"
+                                          : "border-ink-muted/60 hover:border-ink"
+                                    }`}
                                   >
-                                    Kaynağa git
-                                    <ExternalLink className="w-3 h-3" />
-                                  </a>
-                                )}
-                              </div>
-                            </div>
-                          </div>
+                                    {status === "COMPLETED" && (
+                                      <Check className="w-2.5 h-2.5 stroke-[3]" />
+                                    )}
+                                    {status === "IN_PROGRESS" && (
+                                      <Clock className="w-2.5 h-2.5" />
+                                    )}
+                                  </button>
 
-                          <div className="flex items-center gap-1.5 self-end sm:self-auto shrink-0">
-                            {(
-                              [
-                                ["NOT_STARTED", "Başlanmadı"],
-                                ["IN_PROGRESS", "Devam ediyor"],
-                                ["COMPLETED", "Bitti"],
-                              ] as const
-                            ).map(([value, label]) => (
-                              <button
-                                key={value}
-                                type="button"
-                                disabled={isBusy}
-                                onClick={() => updateStatus(item.id, value)}
-                                className={`px-2.5 py-1 rounded-md text-xs border transition-colors ${
-                                  status === value
-                                    ? value === "COMPLETED"
-                                      ? "bg-status-ok/15 border-status-ok/40 text-status-ok font-medium"
-                                      : value === "IN_PROGRESS"
+                                  <span
+                                    className={`text-sm truncate ${
+                                      status === "COMPLETED"
+                                        ? "line-through text-ink-muted"
+                                        : "text-ink"
+                                    }`}
+                                  >
+                                    {parsed.label}
+                                  </span>
+
+                                  {parsed.badge && (
+                                    <span
+                                      className={`text-[11px] leading-none px-2 py-1 rounded border font-medium shrink-0 ${badgeClassName(parsed.tone)}`}
+                                    >
+                                      {parsed.badge}
+                                    </span>
+                                  )}
+                                </div>
+
+                                <div className="flex items-center gap-2 shrink-0">
+                                  <button
+                                    type="button"
+                                    disabled={isBusy}
+                                    onClick={() =>
+                                      updateStatus(
+                                        item.id,
+                                        status === "IN_PROGRESS"
+                                          ? "NOT_STARTED"
+                                          : "IN_PROGRESS",
+                                      )
+                                    }
+                                    className={`text-[11px] px-2 py-0.5 rounded border transition-colors ${
+                                      status === "IN_PROGRESS"
                                         ? "bg-brand-yellow border-ink/15 text-brand-ink font-medium"
-                                        : "bg-canvas border-ink/30 text-ink font-medium"
-                                    : "bg-transparent border-transparent text-ink-muted hover:bg-canvas"
-                                }`}
-                              >
-                                {label}
-                              </button>
-                            ))}
-                          </div>
-                        </li>
-                      );
-                    })}
-                  </ul>
-                </details>
-              );
-            })
-          )}
-        </div>
-      )}
+                                        : "opacity-0 group-hover/row:opacity-100 focus:opacity-100 border-line text-ink-muted hover:text-ink"
+                                    }`}
+                                  >
+                                    Devam ediyor
+                                  </button>
+
+                                  {item.resourceUrl && (
+                                    <a
+                                      href={item.resourceUrl}
+                                      target="_blank"
+                                      rel="noreferrer"
+                                      title="freeCodeCamp kaynağını aç"
+                                      className="p-1 rounded text-ink-muted hover:text-ink transition-colors"
+                                    >
+                                      <ExternalLink className="w-3.5 h-3.5" />
+                                    </a>
+                                  )}
+                                </div>
+                              </li>
+                            );
+                          })}
+                        </ul>
+                      </div>
+                    </details>
+                  );
+                })
+              )}
+            </div>
+          </details>
+        );
+      })}
     </div>
   );
 }
