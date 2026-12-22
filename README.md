@@ -1,0 +1,47 @@
+# happy-15x
+
+Happy Hacking Space 15X yazılım eğitimi programı için güven odaklı, düşük sürtünmeli takip ve raporlama paneli.
+
+## Mimari
+
+- **Uygulama:** Next.js 15 (App Router, TypeScript, Tailwind CSS)
+- **Veritabanı:** PostgreSQL 16 + Prisma ORM (8 tablo)
+- **Kimlik Doğrulama:** GitHub OAuth (NextAuth v5) + GitHub kullanıcı adı allowlist
+- **GitHub Takibi:** `happyhackingspace` organizasyonundaki 5 takım reposu için webhook (`/api/webhooks/github`) + REST backfill sync (`/api/admin/github/sync`)
+- **AI Kontrolü:** Haftalık özet üretimi (`/api/admin/ai-briefing`) ve harici AI araçları için salt-okunur JSON özet endpoint'i (`/api/admin/summary`)
+
+## Hızlı Başlangıç
+
+1. Ortam dosyasını oluştur:
+   ```bash
+   cp .env.example .env
+   ```
+   `.env` içinde en azından şu alanları doldur:
+   - `AUTH_SECRET` (`openssl rand -base64 32`)
+   - `AUTH_GITHUB_ID` ve `AUTH_GITHUB_SECRET` (GitHub OAuth App; callback: `http://localhost:3000/api/auth/callback/github`)
+   - `ADMIN_GITHUB_USERNAMES` (kendi GitHub kullanıcı adın)
+
+2. PostgreSQL'i başlat:
+   ```bash
+   docker compose up -d db
+   ```
+
+3. Bağımlılıklar, şema ve başlangıç parkurlarını (Python & Community Science) yükle:
+   ```bash
+   pnpm install
+   pnpm db:push
+   pnpm db:seed
+   ```
+
+4. Geliştirme sunucusunu çalıştır:
+   ```bash
+   pnpm dev
+   ```
+
+## Harici AI ile Kontrol
+
+`.env` içine `ADMIN_API_KEY` tanımladıktan sonra herhangi bir AI aracından veya scriptten haftalık canlı özeti çekebilirsin:
+
+```bash
+curl -H "Authorization: Bearer $ADMIN_API_KEY" http://localhost:3000/api/admin/summary
+```

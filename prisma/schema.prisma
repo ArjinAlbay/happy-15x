@@ -1,0 +1,173 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum Role {
+  ADMIN
+  PARTICIPANT
+}
+
+enum UserStatus {
+  INVITED
+  ACTIVE
+  PAUSED
+}
+
+enum TrackType {
+  PYTHON
+  COMMUNITY_SCIENCE
+}
+
+enum ProgressStatus {
+  IN_PROGRESS
+  COMPLETED
+}
+
+enum ReportStatus {
+  SUBMITTED
+  REVIEWED
+}
+
+enum GithubEventType {
+  COMMIT
+  PR
+  ISSUE
+}
+
+model User {
+  id              String     @id @default(cuid())
+  githubId        String?    @unique
+  githubUsername  String     @unique
+  name            String?
+  email           String?
+  avatarUrl       String?
+  role            Role       @default(PARTICIPANT)
+  status          UserStatus @default(INVITED)
+  teamId          String?
+  team            Team?      @relation(fields: [teamId], references: [id], onDelete: SetNull)
+  personalRepoUrl String?
+  statusNote      String?
+  lastActiveAt    DateTime?
+  createdAt       DateTime   @default(now())
+  updatedAt       DateTime   @updatedAt
+
+  progress     LearningProgress[]
+  reports      Report[]
+  githubEvents GithubEvent[]
+
+  @@index([teamId])
+  @@index([role, status])
+}
+
+model Team {
+  id          String   @id @default(cuid())
+  name        String   @unique
+  projectName String
+  description String?
+  githubRepo  String?  @unique
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  members      User[]
+  githubEvents GithubEvent[]
+}
+
+model LearningTrack {
+  id          String    @id @default(cuid())
+  title       String
+  type        TrackType
+  description String?
+  order       Int       @default(0)
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+
+  items LearningItem[]
+
+  @@unique([type, title])
+}
+
+model LearningItem {
+  id          String        @id @default(cuid())
+  trackId     String
+  track       LearningTrack @relation(fields: [trackId], references: [id], onDelete: Cascade)
+  title       String
+  resourceUrl String?
+  order       Int           @default(0)
+  targetWeek  Int?
+  createdAt   DateTime      @default(now())
+  updatedAt   DateTime      @updatedAt
+
+  progress LearningProgress[]
+
+  @@index([trackId, order])
+}
+
+model LearningProgress {
+  id          String         @id @default(cuid())
+  userId      String
+  user        User           @relation(fields: [userId], references: [id], onDelete: Cascade)
+  itemId      String
+  item        LearningItem   @relation(fields: [itemId], references: [id], onDelete: Cascade)
+  status      ProgressStatus @default(IN_PROGRESS)
+  completedAt DateTime?
+  updatedAt   DateTime       @updatedAt
+
+  @@unique([userId, itemId])
+  @@index([userId, status])
+}
+
+model Report {
+  id               String       @id @default(cuid())
+  userId           String
+  user             User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  weekStart        DateTime
+  title            String
+  content          String       @db.Text
+  completedItemIds String[]     @default([])
+  links            String[]     @default([])
+  blockers         String?      @db.Text
+  adminNote        String?      @db.Text
+  status           ReportStatus @default(SUBMITTED)
+  reviewedAt       DateTime?
+  createdAt        DateTime     @default(now())
+  updatedAt        DateTime     @updatedAt
+
+  @@index([userId, weekStart])
+  @@index([weekStart, status])
+}
+
+model GithubEvent {
+  id           String          @id @default(cuid())
+  teamId       String
+  team         Team            @relation(fields: [teamId], references: [id], onDelete: Cascade)
+  userId       String?
+  user         User?           @relation(fields: [userId], references: [id], onDelete: SetNull)
+  repoFullName String
+  eventType    GithubEventType
+  externalId   String
+  title        String
+  url          String
+  authorLogin  String?
+  occurredAt   DateTime
+  createdAt    DateTime        @default(now())
+
+  @@unique([repoFullName, eventType, externalId])
+  @@index([teamId, occurredAt])
+  @@index([userId, occurredAt])
+}
+
+model AiBriefing {
+  id              String   @id @default(cuid())
+  weekStart       DateTime
+  summaryMarkdown String   @db.Text
+  metricsJson     Json
+  model           String
+  createdAt       DateTime @default(now())
+
+  @@index([weekStart])
+}
