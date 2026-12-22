@@ -6,7 +6,7 @@ import { getCurrentUser, signIn } from "@/lib/auth";
 
 const ERROR_MESSAGES: Record<string, string> = {
   NotInvited:
-    "Bu GitHub hesabı henüz happy-15x katılımcı listesinde yer almıyor. Program yöneticisiyle iletişime geçebilirsin.",
+    "Bu GitHub hesabı henüz happy-15x katılımcı listesinde yer almıyor. GitHub hesabı kurup kullanıcı adınızı mentöre iletin.",
   AccountPaused:
     "Hesabın şu anda duraklatılmış durumda. Devam etmek için yöneticiye ulaş.",
   OAuthAccountNotLinked:
@@ -91,7 +91,7 @@ export default async function LoginPage(props: {
         </form>
 
         <div className="mt-6 pt-5 border-t border-line text-xs text-ink-muted">
-          Yalnızca programa eklenmiş GitHub kullanıcı adları giriş yapabilir.
+          Sisteme giriş için GitHub hesabı kurup kullanıcı adınızı mentöre iletin.
         </div>
       </div>
     </main>
