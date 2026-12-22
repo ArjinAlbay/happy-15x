@@ -5,8 +5,11 @@ import { parseCurriculumTitle } from "@/lib/curriculum-ui";
 import { formatDateTimeTR, formatWeekRangeTR, getWeekStart } from "@/lib/dates";
 import { prisma } from "@/lib/prisma";
 
-export default async function ReportsPage() {
+export default async function ReportsPage(props: {
+  searchParams: Promise<{ item?: string }>;
+}) {
   const user = await requireUser();
+  const { item: preselectedItemId } = await props.searchParams;
   const weekStart = getWeekStart();
 
   const [allItems, completedProgress, recentEvents, reports] =
@@ -55,6 +58,7 @@ export default async function ReportsPage() {
 
       <ReportComposer
         currentWeekLabel={formatWeekRangeTR(weekStart)}
+        initialSelectedItemId={preselectedItemId}
         learningOptions={allItems.map((item) => ({
           id: item.id,
           title: parseCurriculumTitle(item.title).label,

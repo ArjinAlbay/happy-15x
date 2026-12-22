@@ -13,7 +13,6 @@ import {
   ExternalLink,
   FilePlus2,
   GitBranch,
-  X,
 } from "lucide-react";
 import {
   badgeClassName,
@@ -76,29 +75,6 @@ export function LearningChecklist({ tracks }: { tracks: TrackView[] }) {
   });
   const [busyId, setBusyId] = useState<string | null>(null);
 
-  // Rapor ekleyerek tamamlama modalı
-  const [modalItem, setModalItem] = useState<{
-    id: string;
-    label: string;
-    trackTitle: string;
-  } | null>(null);
-  const [reportTitle, setReportTitle] = useState("");
-  const [reportContent, setReportContent] = useState("");
-  const [reportLinks, setReportLinks] = useState("");
-  const [reportBlockers, setReportBlockers] = useState("");
-  const [reportSaving, setReportSaving] = useState(false);
-  const [reportError, setReportError] = useState<string | null>(null);
-
-  function openCompleteModal(item: TrackItemView, trackTitle: string) {
-    const parsed = parseCurriculumTitle(item.title);
-    setModalItem({ id: item.id, label: parsed.label, trackTitle });
-    setReportTitle(`${trackTitle}: ${parsed.label}`);
-    setReportContent("");
-    setReportLinks("");
-    setReportBlockers("");
-    setReportError(null);
-  }
-
   async function toggleInProgress(
     itemId: string,
     nextStatus: "NOT_STARTED" | "IN_PROGRESS",
@@ -125,50 +101,13 @@ export function LearningChecklist({ tracks }: { tracks: TrackView[] }) {
     }
   }
 
-  async function submitCompletionReport(e: React.FormEvent) {
-    e.preventDefault();
-    if (!modalItem) return;
-    setReportSaving(true);
-    setReportError(null);
-
-    const links = reportLinks
-      .split(/\n|,/)
-      .map((l) => l.trim())
-      .filter(Boolean);
-
-    try {
-      const res = await fetch("/api/reports", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          title: reportTitle,
-          content: reportContent,
-          links,
-          blockers: reportBlockers,
-          completedItemIds: [modalItem.id],
-        }),
-      });
-      const data = await res.json();
-      if (!res.ok) {
-        setReportError(data.error ?? "Rapor kaydedilemedi.");
-      } else {
-        setStatuses((cur) => ({ ...cur, [modalItem.id]: "COMPLETED" }));
-        setModalItem(null);
-        router.refresh();
-      }
-    } catch {
-      setReportError("Bağlantı hatası oluştu.");
-    } finally {
-      setReportSaving(false);
-    }
-  }
-
   return (
     <div className="space-y-4">
       <div className="rounded-xl bg-panel border border-line px-4 py-3 text-xs text-ink-muted flex flex-wrap items-center justify-between gap-2">
         <span>
           Bir konuyu <strong className="text-ink">Tamamlandı</strong> yapmak için daireye veya{" "}
-          <strong className="text-ink">Rapor Ekle</strong> butonuna tıkla; kısa raporunu gönderdiğinde konu otomatik tamamlanır.
+          <strong className="text-ink">Rapor Yaz</strong> butonuna tıkla;{" "}
+          <strong className="text-ink">Raporlarım</strong> sayfası konu seçili olarak açılır ve raporunu kaydettiğinde konu otomatik tamamlanır.
         </span>
         <Link
           href="/reports"
@@ -256,6 +195,7 @@ export function LearningChecklist({ tracks }: { tracks: TrackView[] }) {
                             const status = statuses[item.id] ?? "NOT_STARTED";
                             const isBusy = busyId === item.id;
                             const parsed = parseCurriculumTitle(item.title);
+                            const reportHref = `/reports?item=${encodeURIComponent(item.id)}`;
 
                             return (
                               <li
@@ -263,22 +203,14 @@ export function LearningChecklist({ tracks }: { tracks: TrackView[] }) {
                                 className="group/row rounded-lg px-3 py-2 flex items-center justify-between gap-3 hover:bg-canvas transition-colors"
                               >
                                 <div className="flex items-center gap-2.5 min-w-0">
-                                  <button
-                                    type="button"
-                                    disabled={isBusy}
-                                    onClick={() => {
-                                      if (status === "COMPLETED") {
-                                        openCompleteModal(item, track.title);
-                                      } else {
-                                        openCompleteModal(item, track.title);
-                                      }
-                                    }}
+                                  <Link
+                                    href={reportHref}
                                     title={
                                       status === "COMPLETED"
-                                        ? "Tamamlandı (ek rapor ekleyebilirsin)"
-                                        : "Rapor ekleyerek tamamla"
+                                        ? "Tamamlandı (Raporlarım sayfasında yeni rapor yaz)"
+                                        : "Rapor yazarak tamamla"
                                     }
-                                    aria-label={`${parsed.label} için rapor ekle ve tamamla`}
+                                    aria-label={`${parsed.label} için rapor yaz`}
                                     className={`w-4 h-4 rounded-full inline-flex items-center justify-center border shrink-0 transition-colors ${
                                       status === "COMPLETED"
                                         ? "bg-status-ok border-status-ok text-white"
@@ -293,7 +225,7 @@ export function LearningChecklist({ tracks }: { tracks: TrackView[] }) {
                                     {status === "IN_PROGRESS" && (
                                       <Clock className="w-2.5 h-2.5" />
                                     )}
-                                  </button>
+                                  </Link>
 
                                   <span
                                     className={`text-sm truncate ${
@@ -337,16 +269,13 @@ export function LearningChecklist({ tracks }: { tracks: TrackView[] }) {
                                         Devam ediyor
                                       </button>
 
-                                      <button
-                                        type="button"
-                                        onClick={() =>
-                                          openCompleteModal(item, track.title)
-                                        }
+                                      <Link
+                                        href={reportHref}
                                         className="opacity-0 group-hover/row:opacity-100 focus:opacity-100 inline-flex items-center gap-1 text-[11px] px-2 py-0.5 rounded border border-line bg-panel hover:border-brand-yellow text-ink font-medium transition-all"
                                       >
                                         <FilePlus2 className="w-3 h-3" />
-                                        Rapor Ekle
-                                      </button>
+                                        Rapor Yaz
+                                      </Link>
                                     </>
                                   )}
 
@@ -361,7 +290,7 @@ export function LearningChecklist({ tracks }: { tracks: TrackView[] }) {
                                       href={item.resourceUrl}
                                       target="_blank"
                                       rel="noreferrer"
-                                      title="freeCodeCamp kaynağını aç"
+                                      title="Kaynağı aç"
                                       className="p-1 rounded text-ink-muted hover:text-ink transition-colors"
                                     >
                                       <ExternalLink className="w-3.5 h-3.5" />
@@ -381,112 +310,6 @@ export function LearningChecklist({ tracks }: { tracks: TrackView[] }) {
           </details>
         );
       })}
-
-      {modalItem && (
-        <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 px-4 py-6"
-          role="dialog"
-          aria-modal="true"
-        >
-          <div className="w-full max-w-lg bg-panel border border-line rounded-xl p-6 space-y-4 shadow-xl">
-            <div className="flex items-start justify-between gap-3">
-              <div>
-                <h3 className="font-display text-lg font-semibold text-ink">
-                  Rapor Ekle &amp; Konuyu Tamamla
-                </h3>
-                <p className="text-xs text-ink-muted mt-0.5">
-                  {modalItem.trackTitle} — {modalItem.label}
-                </p>
-              </div>
-              <button
-                type="button"
-                onClick={() => setModalItem(null)}
-                className="p-1 rounded text-ink-muted hover:text-ink hover:bg-canvas"
-              >
-                <X className="w-4 h-4" />
-              </button>
-            </div>
-
-            <form onSubmit={submitCompletionReport} className="space-y-4">
-              <label className="block">
-                <span className="text-xs font-medium text-ink">Rapor başlığı</span>
-                <input
-                  type="text"
-                  required
-                  value={reportTitle}
-                  onChange={(e) => setReportTitle(e.target.value)}
-                  className="mt-1 w-full rounded-lg border border-line bg-canvas px-3 py-2 text-sm text-ink"
-                />
-              </label>
-
-              <label className="block">
-                <span className="text-xs font-medium text-ink">
-                  Ne öğrendin / ne yaptın? (Markdown destekler)
-                </span>
-                <textarea
-                  required
-                  rows={4}
-                  value={reportContent}
-                  onChange={(e) => setReportContent(e.target.value)}
-                  placeholder="Kendi cümlelerinle kısa notlar, kod parçacığı veya çıkardığın özet..."
-                  className="mt-1 w-full rounded-lg border border-line bg-canvas px-3 py-2 text-sm text-ink placeholder:text-ink-muted/70"
-                />
-              </label>
-
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                <label className="block">
-                  <span className="text-xs font-medium text-ink">
-                    Linkler (opsiyonel, satır satır)
-                  </span>
-                  <textarea
-                    rows={2}
-                    value={reportLinks}
-                    onChange={(e) => setReportLinks(e.target.value)}
-                    placeholder="https://github.com/..."
-                    className="mt-1 w-full rounded-lg border border-line bg-canvas px-3 py-1.5 text-xs font-mono text-ink placeholder:text-ink-muted/70"
-                  />
-                </label>
-
-                <label className="block">
-                  <span className="text-xs font-medium text-ink">
-                    Takıldığın bir yer var mı? (opsiyonel)
-                  </span>
-                  <textarea
-                    rows={2}
-                    value={reportBlockers}
-                    onChange={(e) => setReportBlockers(e.target.value)}
-                    placeholder="Varsa kısaca yaz..."
-                    className="mt-1 w-full rounded-lg border border-line bg-canvas px-3 py-1.5 text-xs text-ink placeholder:text-ink-muted/70"
-                  />
-                </label>
-              </div>
-
-              {reportError && (
-                <div className="rounded-lg border border-status-alert/30 bg-status-alert/5 px-3 py-2 text-xs text-status-alert">
-                  {reportError}
-                </div>
-              )}
-
-              <div className="flex items-center justify-end gap-2 pt-2">
-                <button
-                  type="button"
-                  onClick={() => setModalItem(null)}
-                  className="rounded-lg border border-line px-4 py-2 text-xs font-medium text-ink-muted hover:text-ink"
-                >
-                  Vazgeç
-                </button>
-                <button
-                  type="submit"
-                  disabled={reportSaving}
-                  className="rounded-lg bg-brand-yellow hover:bg-brand-yellowHover border border-ink/15 text-brand-ink text-xs font-semibold px-4 py-2 disabled:opacity-50"
-                >
-                  {reportSaving ? "Kaydediliyor..." : "Raporu Gönder & Tamamla"}
-                </button>
-              </div>
-            </form>
-          </div>
-        </div>
-      )}
     </div>
   );
 }

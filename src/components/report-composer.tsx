@@ -29,21 +29,33 @@ interface ReportItem {
 
 export function ReportComposer({
   currentWeekLabel,
+  initialSelectedItemId,
   learningOptions,
   recentGithubHints,
   initialReports,
 }: {
   currentWeekLabel: string;
+  initialSelectedItemId?: string;
   learningOptions: LearningOption[];
   recentGithubHints: Array<{ title: string; url: string; eventType: string }>;
   initialReports: ReportItem[];
 }) {
   const router = useRouter();
-  const [title, setTitle] = useState("");
+  const preselectedOption = initialSelectedItemId
+    ? learningOptions.find((o) => o.id === initialSelectedItemId)
+    : undefined;
+
+  const [title, setTitle] = useState(
+    preselectedOption
+      ? `${preselectedOption.trackTitle}: ${preselectedOption.title}`
+      : "",
+  );
   const [content, setContent] = useState("");
   const [linksText, setLinksText] = useState("");
   const [blockers, setBlockers] = useState("");
-  const [selectedItems, setSelectedItems] = useState<string[]>([]);
+  const [selectedItems, setSelectedItems] = useState<string[]>(
+    preselectedOption ? [preselectedOption.id] : [],
+  );
   const [lessonQuery, setLessonQuery] = useState("");
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
