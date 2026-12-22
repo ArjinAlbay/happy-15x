@@ -13,6 +13,7 @@ import {
 } from "lucide-react";
 import { signOut } from "@/lib/auth";
 import { NavLink } from "./nav-link";
+import { ThemeToggle } from "./theme-toggle";
 
 interface AppShellProps {
   user: {
@@ -137,7 +138,7 @@ export function AppShell({ user, viewMode, children }: AppShellProps) {
                 className="rounded-full border border-line shrink-0"
               />
             ) : (
-              <div className="w-7 h-7 rounded-full bg-brand-yellow text-ink text-xs font-semibold flex items-center justify-center shrink-0">
+              <div className="w-7 h-7 rounded-full bg-brand-yellow text-brand-ink text-xs font-semibold flex items-center justify-center shrink-0">
                 {user.githubUsername.slice(0, 2).toUpperCase()}
               </div>
             )}
@@ -151,15 +152,18 @@ export function AppShell({ user, viewMode, children }: AppShellProps) {
             </div>
           </div>
 
-          <form action={handleSignOut}>
-            <button
-              type="submit"
-              title="Çıkış yap"
-              className="p-1.5 rounded-md text-ink-muted hover:text-ink hover:bg-canvas transition-colors"
-            >
-              <LogOut className="w-4 h-4" />
-            </button>
-          </form>
+          <div className="flex items-center gap-1 shrink-0">
+            <ThemeToggle />
+            <form action={handleSignOut}>
+              <button
+                type="submit"
+                title="Çıkış yap"
+                className="p-1.5 rounded-md text-ink-muted hover:text-ink hover:bg-canvas transition-colors"
+              >
+                <LogOut className="w-4 h-4" />
+              </button>
+            </form>
+          </div>
         </div>
         </div>
       </aside>

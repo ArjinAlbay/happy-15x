@@ -54,7 +54,7 @@ export default async function ParticipantDashboardPage() {
 
         <Link
           href="/reports"
-          className="inline-flex items-center gap-2 rounded-lg bg-brand-yellow hover:bg-brand-yellowHover text-ink font-semibold text-sm px-4 py-2.5 border border-ink/15 transition-colors self-start sm:self-auto"
+          className="inline-flex items-center gap-2 rounded-lg bg-brand-yellow hover:bg-brand-yellowHover text-brand-ink font-semibold text-sm px-4 py-2.5 border border-ink/15 transition-colors self-start sm:self-auto"
         >
           <FileText className="w-4 h-4" />
           Rapor Yaz

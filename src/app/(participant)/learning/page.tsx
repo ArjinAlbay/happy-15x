@@ -27,6 +27,7 @@ export default async function LearningPage() {
     description: track.description,
     items: track.items.map((item) => ({
       id: item.id,
+      groupTitle: item.groupTitle,
       title: item.title,
       resourceUrl: item.resourceUrl,
       targetWeek: item.targetWeek,

@@ -5,6 +5,7 @@ import { prisma } from "@/lib/prisma";
 
 const createItemSchema = z.object({
   trackId: z.string().min(1),
+  groupTitle: z.string().trim().max(140).optional(),
   title: z.string().trim().min(2, "Adım başlığı gerekli.").max(180),
   resourceUrl: z
     .string()
@@ -54,6 +55,7 @@ export async function POST(req: NextRequest) {
   const item = await prisma.learningItem.create({
     data: {
       trackId: parsed.data.trackId,
+      groupTitle: parsed.data.groupTitle || null,
       title: parsed.data.title,
       resourceUrl: parsed.data.resourceUrl || null,
       targetWeek: parsed.data.targetWeek ?? null,

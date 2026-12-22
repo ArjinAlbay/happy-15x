@@ -3,6 +3,7 @@
 @tailwind utilities;
 
 :root {
+  color-scheme: light;
   --font-display: "Space Grotesk", ui-sans-serif, system-ui, sans-serif;
   --font-sans: "Plus Jakarta Sans", ui-sans-serif, system-ui, sans-serif;
   --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, monospace;
@@ -12,10 +13,26 @@
   --ink-muted: #5c5c57;
   --brand-yellow: #ffd82b;
   --brand-yellow-hover: #f2c915;
+  --brand-yellow-ink: #141413;
   --border-line: #e4e4de;
   --status-ok: #1d7a4c;
   --status-wait: #9a6700;
   --status-alert: #b42318;
+}
+
+.dark {
+  color-scheme: dark;
+  --surface-canvas: #121211;
+  --surface-panel: #1b1b19;
+  --ink-primary: #f3f3ef;
+  --ink-muted: #a1a19a;
+  --brand-yellow: #ffd82b;
+  --brand-yellow-hover: #ffe159;
+  --brand-yellow-ink: #141413;
+  --border-line: #2e2e2b;
+  --status-ok: #34d399;
+  --status-wait: #fbbf24;
+  --status-alert: #f87171;
 }
 
 html,
@@ -26,7 +43,7 @@ body {
 }
 
 *:focus-visible {
-  outline: 2px solid var(--ink-primary);
+  outline: 2px solid var(--brand-yellow);
   outline-offset: 2px;
 }
 

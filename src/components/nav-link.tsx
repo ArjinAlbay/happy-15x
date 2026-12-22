@@ -22,7 +22,7 @@ export function NavLink({
       href={href}
       className={`flex items-center gap-2.5 px-3 py-2 rounded-lg text-sm whitespace-nowrap transition-colors ${
         active
-          ? "bg-brand-yellow text-ink font-semibold"
+          ? "bg-brand-yellow text-brand-ink font-semibold"
           : "text-ink-muted hover:text-ink hover:bg-canvas"
       }`}
     >

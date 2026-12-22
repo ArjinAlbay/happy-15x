@@ -87,7 +87,7 @@ export default async function TeamPage() {
                   className="rounded-full border border-line"
                 />
               ) : (
-                <div className="w-9 h-9 rounded-full bg-brand-yellow text-ink text-xs font-semibold flex items-center justify-center">
+                <div className="w-9 h-9 rounded-full bg-brand-yellow text-brand-ink text-xs font-semibold flex items-center justify-center">
                   {member.githubUsername.slice(0, 2).toUpperCase()}
                 </div>
               )}

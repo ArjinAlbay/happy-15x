@@ -1,0 +1,1238 @@
+{
+  "python": [
+    {
+      "id": "py_001",
+      "groupTitle": "1. Python Basics",
+      "title": "[Lecture] Introduction to Python",
+      "resourceUrl": "https://www.freecodecamp.org/learn/python-v9/#lecture-introduction-to-python",
+      "order": 1
+    },
+    {
+      "id": "py_002",
+      "groupTitle": "1. Python Basics",
+      "title": "[Lecture] Understanding Variables and Data Types",
+      "resourceUrl": "https://www.freecodecamp.org/learn/python-v9/#lecture-understanding-variables-and-data-types",
+      "order": 2
+    },
+    {
+      "id": "py_003",
+      "groupTitle": "1. Python Basics",
+      "title": "[Workshop] Report Card Printer",
+      "resourceUrl": "https://www.freecodecamp.org/learn/python-v9/#workshop-report-card-printer",
+      "order": 3
+    },
+    {
+      "id": "py_004",
+      "groupTitle": "1. Python Basics",
+      "title": "[Lecture] Introduction to Python Strings",
+      "resourceUrl": "https://www.freecodecamp.org/learn/python-v9/#lecture-introduction-to-python-strings",
+      "order": 4
+    },
+    {
+      "id": "py_005",
+      "groupTitle": "1. Python Basics",
+      "title": "[Workshop] Employee Profile Generator",
+      "resourceUrl": "https://www.freecodecamp.org/learn/python-v9/#workshop-employee-profile-generator",
+      "order": 5
+    },
+    {
+      "id": "py_006",
+      "groupTitle": "1. Python Basics",
+      "title": "[Workshop] Employee Profile Validator",
+      "resourceUrl": "https://www.freecodecamp.org/learn/python-v9/#workshop-employee-profile-validator",
+      "order": 6
+    },
+    {
+      "id": "py_007",
+      "groupTitle": "1. Python Basics",
+      "title": "[Lecture] Numbers and Mathematical Operations",
+      "resourceUrl": "https://www.freecodecamp.org/learn/python-v9/#lecture-numbers-and-mathematical-operations",
+      "order": 7
+    },
+    {
+      "id": "py_008",
+      "groupTitle": "1. Python Basics",
+      "title": "[Workshop] Bill Splitter",
+      "resourceUrl": "https://www.freecodecamp.org/learn/python-v9/#workshop-bill-splitter",
+      "order": 8
+    },
+    {
+      "id": "py_009",
+      "groupTitle": "1. Python Basics",
+      "title": "[Lecture] Booleans and Conditionals",
+      "resourceUrl": "https://www.freecodecamp.org/learn/python-v9/#lecture-booleans-and-conditionals",
+      "order": 9
+    },
+    {
+      "id": "py_010",
+      "groupTitle": "1. Python Basics",
+      "title": "[Workshop] Movie Ticket Booking Calculator",
+      "resourceUrl": "https://www.freecodecamp.org/learn/python-v9/#workshop-movie-ticket-booking-calculator",
+      "order": 10
+    },
+    {
+      "id": "py_011",
+      "groupTitle": "1. Python Basics",
+      "title": "[Lab] Travel Weather Planner",
+      "resourceUrl": "https://www.freecodecamp.org/learn/python-v9/#lab-travel-weather-planner",
+      "order": 11
+    },
+    {
+      "id": "py_012",
+      "groupTitle": "1. Python Basics",
+      "title": "[Lecture] Understanding Functions and Scope",
+      "resourceUrl": "https://www.freecodecamp.org/learn/python-v9/#lecture-understanding-functions-and-scope",
+      "order": 12
+    },
+    {
+      "id": "py_013",
+      "groupTitle": "1. Python Basics",
+      "title": "[Workshop] Kitchen Inventory Tracker",
+      "resourceUrl": "https://www.freecodecamp.org/learn/python-v9/#workshop-kitchen-inventory-tracker",
+      "order": 13
+    },
+    {
+      "id": "py_014",
+      "groupTitle": "1. Python Basics",
+      "title": "[Lab] Discount Calculator",
+      "resourceUrl": "https://www.freecodecamp.org/learn/python-v9/#lab-discount-calculator",
+      "order": 14
+    },
+    {
+      "id": "py_015",
+      "groupTitle": "1. Python Basics",
+      "title": "[Workshop] Caesar Cipher",
+      "resourceUrl": "https://www.freecodecamp.org/learn/python-v9/#workshop-caesar-cipher",
+      "order": 15
+    },
+    {
+      "id": "py_016",
+      "groupTitle": "1. Python Basics",
+      "title": "[Lab] RPG Character",
+      "resourceUrl": "https://www.freecodecamp.org/learn/python-v9/#lab-rpg-character",
+      "order": 16
+    },
+    {
+      "id": "py_017",
+      "groupTitle": "1. Python Basics",
+      "title": "[Review] Python Basics",
+      "resourceUrl": "https://www.freecodecamp.org/learn/python-v9/#review-python-basics",
+      "order": 17
+    },
+    {
+      "id": "py_018",
+      "groupTitle": "1. Python Basics",
+      "title": "[Quiz] Python Basics",
+      "resourceUrl": "https://www.freecodecamp.org/learn/python-v9/#quiz-python-basics",
+      "order": 18
+    },
+    {
+      "id": "py_019",
+      "groupTitle": "2. Python Installation",
+      "title": "[Lecture] Python Installation",
+      "resourceUrl": "https://www.freecodecamp.org/learn/python-v9/#lecture-python-installation",
+      "order": 19
+    },
+    {
+      "id": "py_020",
+      "groupTitle": "2. Python Installation",
+      "title": "[Review] Python Installation",
+      "resourceUrl": "https://www.freecodecamp.org/learn/python-v9/#review-python-installation",
+      "order": 20
+    },
+    {
+      "id": "py_021",
+      "groupTitle": "2. Python Installation",
+      "title": "[Quiz] Python Installation",
+      "resourceUrl": "https://www.freecodecamp.org/learn/python-v9/#quiz-python-installation",
+      "order": 21
+    },
+    {
+      "id": "py_022",
+      "groupTitle": "3. Loops and Sequences",
+      "title": "[Lecture] Working with Loops and Sequences",
+      "resourceUrl": "https://www.freecodecamp.org/learn/python-v9/#lecture-working-with-loops-and-sequences",
+      "order": 22
+    },
+    {
+      "id": "py_023",
+      "groupTitle": "3. Loops and Sequences",
+      "title": "[Workshop] PIN Extractor",
+      "resourceUrl": "https://www.freecodecamp.org/learn/python-v9/#workshop-pin-extractor",
+      "order": 23
+    },
+    {
+      "id": "py_024",
+      "groupTitle": "3. Loops and Sequences",
+      "title": "[Lab] Number Pattern Generator",
+      "resourceUrl": "https://www.freecodecamp.org/learn/python-v9/#lab-number-pattern-generator",
+      "order": 24
+    },
+    {
+      "id": "py_025",
+      "groupTitle": "3. Loops and Sequences",
+      "title": "[Review] Loops and Sequences",
+      "resourceUrl": "https://www.freecodecamp.org/learn/python-v9/#review-loops-and-sequences",
+      "order": 25
+    },
+    {
+      "id": "py_026",
+      "groupTitle": "3. Loops and Sequences",
+      "title": "[Quiz] Loops and Sequences",
+      "resourceUrl": "https://www.freecodecamp.org/learn/python-v9/#quiz-loops-and-sequences",
+      "order": 26
+    },
+    {
+      "id": "py_027",
+      "groupTitle": "4. Dictionaries and Sets",
+      "title": "[Lecture] Working with Dictionaries and Sets",
+      "resourceUrl": "https://www.freecodecamp.org/learn/python-v9/#lecture-working-with-dictionaries-and-sets",
+      "order": 27
+    },
+    {
+      "id": "py_028",
+      "groupTitle": "4. Dictionaries and Sets",
+      "title": "[Lecture] Working with Modules",
+      "resourceUrl": "https://www.freecodecamp.org/learn/python-v9/#lecture-working-with-modules",
+      "order": 28
+    },
+    {
+      "id": "py_029",
+      "groupTitle": "4. Dictionaries and Sets",
+      "title": "[Lecture] Working with Regular Expressions",
+      "resourceUrl": "https://www.freecodecamp.org/learn/python-v9/#lecture-working-with-regular-expressions-python",
+      "order": 29
+    },
+    {
+      "id": "py_030",
+      "groupTitle": "4. Dictionaries and Sets",
+      "title": "[Workshop] Medical Data Validator",
+      "resourceUrl": "https://www.freecodecamp.org/learn/python-v9/#workshop-medical-data-validator",
+      "order": 30
+    },
+    {
+      "id": "py_031",
+      "groupTitle": "4. Dictionaries and Sets",
+      "title": "[Lab] User Configuration Manager",
+      "resourceUrl": "https://www.freecodecamp.org/learn/python-v9/#lab-user-configuration-manager",
+      "order": 31
+    },
+    {
+      "id": "py_032",
+      "groupTitle": "4. Dictionaries and Sets",
+      "title": "[Review] Dictionaries and Sets",
+      "resourceUrl": "https://www.freecodecamp.org/learn/python-v9/#review-dictionaries-and-sets",
+      "order": 32
+    },
+    {
+      "id": "py_033",
+      "groupTitle": "4. Dictionaries and Sets",
+      "title": "[Quiz] Dictionaries and Sets",
+      "resourceUrl": "https://www.freecodecamp.org/learn/python-v9/#quiz-dictionaries-and-sets",
+      "order": 33
+    },
+    {
+      "id": "py_034",
+      "groupTitle": "5. Error Handling",
+      "title": "[Lecture] Understanding Error Handling",
+      "resourceUrl": "https://www.freecodecamp.org/learn/python-v9/#lecture-understanding-error-handling",
+      "order": 34
+    },
+    {
+      "id": "py_035",
+      "groupTitle": "5. Error Handling",
+      "title": "[Lab] ISBN Validator",
+      "resourceUrl": "https://www.freecodecamp.org/learn/python-v9/#lab-isbn-validator",
+      "order": 35
+    },
+    {
+      "id": "py_036",
+      "groupTitle": "5. Error Handling",
+      "title": "[Review] Error Handling",
+      "resourceUrl": "https://www.freecodecamp.org/learn/python-v9/#review-error-handling",
+      "order": 36
+    },
+    {
+      "id": "py_037",
+      "groupTitle": "5. Error Handling",
+      "title": "[Quiz] Error Handling",
+      "resourceUrl": "https://www.freecodecamp.org/learn/python-v9/#quiz-error-handling",
+      "order": 37
+    },
+    {
+      "id": "py_038",
+      "groupTitle": "6. Classes and Objects",
+      "title": "[Lecture] Classes and Objects",
+      "resourceUrl": "https://www.freecodecamp.org/learn/python-v9/#lecture-classes-and-objects",
+      "order": 38
+    },
+    {
+      "id": "py_039",
+      "groupTitle": "6. Classes and Objects",
+      "title": "[Workshop] Musical Instrument Inventory",
+      "resourceUrl": "https://www.freecodecamp.org/learn/python-v9/#workshop-musical-instrument-inventory",
+      "order": 39
+    },
+    {
+      "id": "py_040",
+      "groupTitle": "6. Classes and Objects",
+      "title": "[Lab] Planet Class",
+      "resourceUrl": "https://www.freecodecamp.org/learn/python-v9/#lab-planet-class",
+      "order": 40
+    },
+    {
+      "id": "py_041",
+      "groupTitle": "6. Classes and Objects",
+      "title": "[Lecture] Formatting Python Output",
+      "resourceUrl": "https://www.freecodecamp.org/learn/python-v9/#lecture-formatting-python-output",
+      "order": 41
+    },
+    {
+      "id": "py_042",
+      "groupTitle": "6. Classes and Objects",
+      "title": "[Workshop] Email Simulator",
+      "resourceUrl": "https://www.freecodecamp.org/learn/python-v9/#workshop-email-simulator",
+      "order": 42
+    },
+    {
+      "id": "py_043",
+      "groupTitle": "6. Classes and Objects",
+      "title": "[Lab] Budget App",
+      "resourceUrl": "https://www.freecodecamp.org/learn/python-v9/#lab-budget-app",
+      "order": 43
+    },
+    {
+      "id": "py_044",
+      "groupTitle": "6. Classes and Objects",
+      "title": "[Review] Classes and Objects",
+      "resourceUrl": "https://www.freecodecamp.org/learn/python-v9/#review-classes-and-objects",
+      "order": 44
+    },
+    {
+      "id": "py_045",
+      "groupTitle": "6. Classes and Objects",
+      "title": "[Quiz] Classes and Objects",
+      "resourceUrl": "https://www.freecodecamp.org/learn/python-v9/#quiz-classes-and-objects",
+      "order": 45
+    },
+    {
+      "id": "py_046",
+      "groupTitle": "7. Object-Oriented Programming",
+      "title": "[Lecture] Understanding Object Oriented Programming and Encapsulation",
+      "resourceUrl": "https://www.freecodecamp.org/learn/python-v9/#lecture-understanding-object-oriented-programming-and-encapsulation",
+      "order": 46
+    },
+    {
+      "id": "py_047",
+      "groupTitle": "7. Object-Oriented Programming",
+      "title": "[Workshop] Salary Tracker",
+      "resourceUrl": "https://www.freecodecamp.org/learn/python-v9/#workshop-salary-tracker",
+      "order": 47
+    },
+    {
+      "id": "py_048",
+      "groupTitle": "7. Object-Oriented Programming",
+      "title": "[Lab] Game Character Stats",
+      "resourceUrl": "https://www.freecodecamp.org/learn/python-v9/#lab-game-character-stats",
+      "order": 48
+    },
+    {
+      "id": "py_049",
+      "groupTitle": "7. Object-Oriented Programming",
+      "title": "[Lecture] Understanding Inheritance and Polymorphism",
+      "resourceUrl": "https://www.freecodecamp.org/learn/python-v9/#lecture-understanding-inheritance-and-polymorphism",
+      "order": 49
+    },
+    {
+      "id": "py_050",
+      "groupTitle": "7. Object-Oriented Programming",
+      "title": "[Workshop] Media Catalogue",
+      "resourceUrl": "https://www.freecodecamp.org/learn/python-v9/#workshop-media-catalogue",
+      "order": 50
+    },
+    {
+      "id": "py_051",
+      "groupTitle": "7. Object-Oriented Programming",
+      "title": "[Lecture] Understanding Abstraction",
+      "resourceUrl": "https://www.freecodecamp.org/learn/python-v9/#lecture-understanding-abstraction",
+      "order": 51
+    },
+    {
+      "id": "py_052",
+      "groupTitle": "7. Object-Oriented Programming",
+      "title": "[Workshop] Discount Calculator",
+      "resourceUrl": "https://www.freecodecamp.org/learn/python-v9/#workshop-discount-calculator",
+      "order": 52
+    },
+    {
+      "id": "py_053",
+      "groupTitle": "7. Object-Oriented Programming",
+      "title": "[Lab] Player Interface",
+      "resourceUrl": "https://www.freecodecamp.org/learn/python-v9/#lab-player-interface",
+      "order": 53
+    },
+    {
+      "id": "py_054",
+      "groupTitle": "7. Object-Oriented Programming",
+      "title": "[Lab] Polygon Area Calculator",
+      "resourceUrl": "https://www.freecodecamp.org/learn/python-v9/#lab-polygon-area-calculator",
+      "order": 54
+    },
+    {
+      "id": "py_055",
+      "groupTitle": "7. Object-Oriented Programming",
+      "title": "[Review] Object Oriented Programming",
+      "resourceUrl": "https://www.freecodecamp.org/learn/python-v9/#review-object-oriented-programming",
+      "order": 55
+    },
+    {
+      "id": "py_056",
+      "groupTitle": "7. Object-Oriented Programming",
+      "title": "[Quiz] Object Oriented Programming",
+      "resourceUrl": "https://www.freecodecamp.org/learn/python-v9/#quiz-object-oriented-programming",
+      "order": 56
+    },
+    {
+      "id": "py_057",
+      "groupTitle": "8. Linear Data Structures",
+      "title": "[Lecture] Working with Common Data Structures",
+      "resourceUrl": "https://www.freecodecamp.org/learn/python-v9/#lecture-working-with-common-data-structures",
+      "order": 57
+    },
+    {
+      "id": "py_058",
+      "groupTitle": "8. Linear Data Structures",
+      "title": "[Workshop] Linked List Class",
+      "resourceUrl": "https://www.freecodecamp.org/learn/python-v9/#workshop-linked-list-class",
+      "order": 58
+    },
+    {
+      "id": "py_059",
+      "groupTitle": "8. Linear Data Structures",
+      "title": "[Lab] Hash Table",
+      "resourceUrl": "https://www.freecodecamp.org/learn/python-v9/#lab-hash-table",
+      "order": 59
+    },
+    {
+      "id": "py_060",
+      "groupTitle": "8. Linear Data Structures",
+      "title": "[Review] Data Structures",
+      "resourceUrl": "https://www.freecodecamp.org/learn/python-v9/#review-data-structures",
+      "order": 60
+    },
+    {
+      "id": "py_061",
+      "groupTitle": "8. Linear Data Structures",
+      "title": "[Quiz] Data Structures",
+      "resourceUrl": "https://www.freecodecamp.org/learn/python-v9/#quiz-data-structures",
+      "order": 61
+    },
+    {
+      "id": "py_062",
+      "groupTitle": "9. Recursion",
+      "title": "[Lecture] Understanding Recursion and the Call Stack",
+      "resourceUrl": "https://www.freecodecamp.org/learn/python-v9/#lecture-understanding-recursion-and-the-call-stack-python",
+      "order": 62
+    },
+    {
+      "id": "py_063",
+      "groupTitle": "9. Recursion",
+      "title": "[Workshop] Countup",
+      "resourceUrl": "https://www.freecodecamp.org/learn/python-v9/#workshop-countup-python",
+      "order": 63
+    },
+    {
+      "id": "py_064",
+      "groupTitle": "9. Recursion",
+      "title": "[Lab] Range of Numbers",
+      "resourceUrl": "https://www.freecodecamp.org/learn/python-v9/#lab-range-of-numbers-python",
+      "order": 64
+    },
+    {
+      "id": "py_065",
+      "groupTitle": "9. Recursion",
+      "title": "[Review] Recursion",
+      "resourceUrl": "https://www.freecodecamp.org/learn/python-v9/#review-recursion-python",
+      "order": 65
+    },
+    {
+      "id": "py_066",
+      "groupTitle": "9. Recursion",
+      "title": "[Quiz] Recursion",
+      "resourceUrl": "https://www.freecodecamp.org/learn/python-v9/#quiz-recursion-python",
+      "order": 66
+    },
+    {
+      "id": "py_067",
+      "groupTitle": "10. Algorithms",
+      "title": "[Lecture] Searching and Sorting Algorithms",
+      "resourceUrl": "https://www.freecodecamp.org/learn/python-v9/#lecture-searching-and-sorting-algorithms",
+      "order": 67
+    },
+    {
+      "id": "py_068",
+      "groupTitle": "10. Algorithms",
+      "title": "[Workshop] Binary Search",
+      "resourceUrl": "https://www.freecodecamp.org/learn/python-v9/#workshop-binary-search",
+      "order": 68
+    },
+    {
+      "id": "py_069",
+      "groupTitle": "10. Algorithms",
+      "title": "[Lab] Bisection Method",
+      "resourceUrl": "https://www.freecodecamp.org/learn/python-v9/#lab-bisection-method",
+      "order": 69
+    },
+    {
+      "id": "py_070",
+      "groupTitle": "10. Algorithms",
+      "title": "[Workshop] Merge Sort",
+      "resourceUrl": "https://www.freecodecamp.org/learn/python-v9/#workshop-merge-sort",
+      "order": 70
+    },
+    {
+      "id": "py_071",
+      "groupTitle": "10. Algorithms",
+      "title": "[Lab] Quicksort",
+      "resourceUrl": "https://www.freecodecamp.org/learn/python-v9/#lab-quicksort",
+      "order": 71
+    },
+    {
+      "id": "py_072",
+      "groupTitle": "10. Algorithms",
+      "title": "[Lab] Selection Sort",
+      "resourceUrl": "https://www.freecodecamp.org/learn/python-v9/#lab-selection-sort",
+      "order": 72
+    },
+    {
+      "id": "py_073",
+      "groupTitle": "10. Algorithms",
+      "title": "[Lab] Luhn Algorithm",
+      "resourceUrl": "https://www.freecodecamp.org/learn/python-v9/#lab-luhn-algorithm",
+      "order": 73
+    },
+    {
+      "id": "py_074",
+      "groupTitle": "10. Algorithms",
+      "title": "[Lab] Tower of Hanoi",
+      "resourceUrl": "https://www.freecodecamp.org/learn/python-v9/#lab-tower-of-hanoi",
+      "order": 74
+    },
+    {
+      "id": "py_075",
+      "groupTitle": "10. Algorithms",
+      "title": "[Review] Searching and Sorting Algorithms",
+      "resourceUrl": "https://www.freecodecamp.org/learn/python-v9/#review-searching-and-sorting-algorithms",
+      "order": 75
+    },
+    {
+      "id": "py_076",
+      "groupTitle": "10. Algorithms",
+      "title": "[Quiz] Searching and Sorting Algorithms",
+      "resourceUrl": "https://www.freecodecamp.org/learn/python-v9/#quiz-searching-and-sorting-algorithms",
+      "order": 76
+    },
+    {
+      "id": "py_077",
+      "groupTitle": "11. Graphs and Trees",
+      "title": "[Lecture] Understanding Graphs and Trees",
+      "resourceUrl": "https://www.freecodecamp.org/learn/python-v9/#lecture-understanding-graphs-and-trees",
+      "order": 77
+    },
+    {
+      "id": "py_078",
+      "groupTitle": "11. Graphs and Trees",
+      "title": "[Workshop] Shortest Path Algorithm",
+      "resourceUrl": "https://www.freecodecamp.org/learn/python-v9/#workshop-shortest-path-algorithm",
+      "order": 78
+    },
+    {
+      "id": "py_079",
+      "groupTitle": "11. Graphs and Trees",
+      "title": "[Lab] Adjacency List to Matrix Converter",
+      "resourceUrl": "https://www.freecodecamp.org/learn/python-v9/#lab-adjacency-list-to-matrix-converter",
+      "order": 79
+    },
+    {
+      "id": "py_080",
+      "groupTitle": "11. Graphs and Trees",
+      "title": "[Workshop] Breadth First Search",
+      "resourceUrl": "https://www.freecodecamp.org/learn/python-v9/#workshop-breadth-first-search",
+      "order": 80
+    },
+    {
+      "id": "py_081",
+      "groupTitle": "11. Graphs and Trees",
+      "title": "[Lab] Depth First Search",
+      "resourceUrl": "https://www.freecodecamp.org/learn/python-v9/#lab-depth-first-search",
+      "order": 81
+    },
+    {
+      "id": "py_082",
+      "groupTitle": "11. Graphs and Trees",
+      "title": "[Lab] N Queens Problem",
+      "resourceUrl": "https://www.freecodecamp.org/learn/python-v9/#lab-n-queens-problem",
+      "order": 82
+    },
+    {
+      "id": "py_083",
+      "groupTitle": "11. Graphs and Trees",
+      "title": "[Review] Graphs and Trees",
+      "resourceUrl": "https://www.freecodecamp.org/learn/python-v9/#review-graphs-and-trees",
+      "order": 83
+    },
+    {
+      "id": "py_084",
+      "groupTitle": "11. Graphs and Trees",
+      "title": "[Quiz] Graphs and Trees",
+      "resourceUrl": "https://www.freecodecamp.org/learn/python-v9/#quiz-graphs-and-trees",
+      "order": 84
+    },
+    {
+      "id": "py_085",
+      "groupTitle": "12. Dynamic Programming",
+      "title": "[Lecture] Understanding Dynamic Programming",
+      "resourceUrl": "https://www.freecodecamp.org/learn/python-v9/#lecture-understanding-dynamic-programming",
+      "order": 85
+    },
+    {
+      "id": "py_086",
+      "groupTitle": "12. Dynamic Programming",
+      "title": "[Lab] Nth Fibonacci Number",
+      "resourceUrl": "https://www.freecodecamp.org/learn/python-v9/#lab-nth-fibonacci-number",
+      "order": 86
+    },
+    {
+      "id": "py_087",
+      "groupTitle": "12. Dynamic Programming",
+      "title": "[Review] Dynamic Programming",
+      "resourceUrl": "https://www.freecodecamp.org/learn/python-v9/#review-dynamic-programming",
+      "order": 87
+    },
+    {
+      "id": "py_088",
+      "groupTitle": "12. Dynamic Programming",
+      "title": "[Quiz] Dynamic Programming",
+      "resourceUrl": "https://www.freecodecamp.org/learn/python-v9/#quiz-dynamic-programming",
+      "order": 88
+    },
+    {
+      "id": "py_089",
+      "groupTitle": "13. Python Review",
+      "title": "[Review] Python",
+      "resourceUrl": "https://www.freecodecamp.org/learn/python-v9/#review-python",
+      "order": 89
+    },
+    {
+      "id": "py_090",
+      "groupTitle": "14. Python Certification Exam",
+      "title": "[Exam] Python Certification",
+      "resourceUrl": "https://www.freecodecamp.org/learn/python-v9/#exam-python-certification",
+      "order": 90
+    }
+  ],
+  "computerScience": [
+    {
+      "id": "cs_001",
+      "groupTitle": "Chapter 0: Introduction",
+      "title": "0.1 The Role of Algorithms",
+      "resourceUrl": null,
+      "order": 1
+    },
+    {
+      "id": "cs_002",
+      "groupTitle": "Chapter 0: Introduction",
+      "title": "0.2 The History of Computing",
+      "resourceUrl": null,
+      "order": 2
+    },
+    {
+      "id": "cs_003",
+      "groupTitle": "Chapter 0: Introduction",
+      "title": "0.3 An Outline of Our Study",
+      "resourceUrl": null,
+      "order": 3
+    },
+    {
+      "id": "cs_004",
+      "groupTitle": "Chapter 0: Introduction",
+      "title": "0.4 The Overarching Themes of Computer Science",
+      "resourceUrl": null,
+      "order": 4
+    },
+    {
+      "id": "cs_005",
+      "groupTitle": "Chapter 1: Data Storage",
+      "title": "1.1 Bits and Their Storage",
+      "resourceUrl": null,
+      "order": 5
+    },
+    {
+      "id": "cs_006",
+      "groupTitle": "Chapter 1: Data Storage",
+      "title": "1.2 Main Memory",
+      "resourceUrl": null,
+      "order": 6
+    },
+    {
+      "id": "cs_007",
+      "groupTitle": "Chapter 1: Data Storage",
+      "title": "1.3 Mass Storage",
+      "resourceUrl": null,
+      "order": 7
+    },
+    {
+      "id": "cs_008",
+      "groupTitle": "Chapter 1: Data Storage",
+      "title": "1.4 Representing Information as Bit Patterns",
+      "resourceUrl": null,
+      "order": 8
+    },
+    {
+      "id": "cs_009",
+      "groupTitle": "Chapter 1: Data Storage",
+      "title": "*1.5 The Binary System",
+      "resourceUrl": null,
+      "order": 9
+    },
+    {
+      "id": "cs_010",
+      "groupTitle": "Chapter 1: Data Storage",
+      "title": "*1.6 Storing Integers",
+      "resourceUrl": null,
+      "order": 10
+    },
+    {
+      "id": "cs_011",
+      "groupTitle": "Chapter 1: Data Storage",
+      "title": "*1.7 Storing Fractions",
+      "resourceUrl": null,
+      "order": 11
+    },
+    {
+      "id": "cs_012",
+      "groupTitle": "Chapter 1: Data Storage",
+      "title": "*1.8 Data and Programming",
+      "resourceUrl": null,
+      "order": 12
+    },
+    {
+      "id": "cs_013",
+      "groupTitle": "Chapter 1: Data Storage",
+      "title": "*1.9 Data Compression",
+      "resourceUrl": null,
+      "order": 13
+    },
+    {
+      "id": "cs_014",
+      "groupTitle": "Chapter 1: Data Storage",
+      "title": "*1.10 Communication Errors",
+      "resourceUrl": null,
+      "order": 14
+    },
+    {
+      "id": "cs_015",
+      "groupTitle": "Chapter 2: Data Manipulation",
+      "title": "2.1 Computer Architecture",
+      "resourceUrl": null,
+      "order": 15
+    },
+    {
+      "id": "cs_016",
+      "groupTitle": "Chapter 2: Data Manipulation",
+      "title": "2.2 Machine Language",
+      "resourceUrl": null,
+      "order": 16
+    },
+    {
+      "id": "cs_017",
+      "groupTitle": "Chapter 2: Data Manipulation",
+      "title": "2.3 Program Execution",
+      "resourceUrl": null,
+      "order": 17
+    },
+    {
+      "id": "cs_018",
+      "groupTitle": "Chapter 2: Data Manipulation",
+      "title": "*2.4 Arithmetic/Logic Instructions",
+      "resourceUrl": null,
+      "order": 18
+    },
+    {
+      "id": "cs_019",
+      "groupTitle": "Chapter 2: Data Manipulation",
+      "title": "*2.5 Communicating with Other Devices",
+      "resourceUrl": null,
+      "order": 19
+    },
+    {
+      "id": "cs_020",
+      "groupTitle": "Chapter 2: Data Manipulation",
+      "title": "*2.6 Programming Data Manipulation",
+      "resourceUrl": null,
+      "order": 20
+    },
+    {
+      "id": "cs_021",
+      "groupTitle": "Chapter 2: Data Manipulation",
+      "title": "*2.7 Other Architectures",
+      "resourceUrl": null,
+      "order": 21
+    },
+    {
+      "id": "cs_022",
+      "groupTitle": "Chapter 3: Operating Systems",
+      "title": "3.1 The History of Operating Systems",
+      "resourceUrl": null,
+      "order": 22
+    },
+    {
+      "id": "cs_023",
+      "groupTitle": "Chapter 3: Operating Systems",
+      "title": "3.2 Operating System Architecture",
+      "resourceUrl": null,
+      "order": 23
+    },
+    {
+      "id": "cs_024",
+      "groupTitle": "Chapter 3: Operating Systems",
+      "title": "3.3 Coordinating the Machine's Activities",
+      "resourceUrl": null,
+      "order": 24
+    },
+    {
+      "id": "cs_025",
+      "groupTitle": "Chapter 3: Operating Systems",
+      "title": "*3.4 Handling Competition Among Processes",
+      "resourceUrl": null,
+      "order": 25
+    },
+    {
+      "id": "cs_026",
+      "groupTitle": "Chapter 3: Operating Systems",
+      "title": "3.5 Security",
+      "resourceUrl": null,
+      "order": 26
+    },
+    {
+      "id": "cs_027",
+      "groupTitle": "Chapter 4: Networking and the Internet",
+      "title": "4.1 Network Fundamentals",
+      "resourceUrl": null,
+      "order": 27
+    },
+    {
+      "id": "cs_028",
+      "groupTitle": "Chapter 4: Networking and the Internet",
+      "title": "4.2 The Internet",
+      "resourceUrl": null,
+      "order": 28
+    },
+    {
+      "id": "cs_029",
+      "groupTitle": "Chapter 4: Networking and the Internet",
+      "title": "4.3 The World Wide Web",
+      "resourceUrl": null,
+      "order": 29
+    },
+    {
+      "id": "cs_030",
+      "groupTitle": "Chapter 4: Networking and the Internet",
+      "title": "*4.4 Internet Protocols",
+      "resourceUrl": null,
+      "order": 30
+    },
+    {
+      "id": "cs_031",
+      "groupTitle": "Chapter 4: Networking and the Internet",
+      "title": "4.5 Security",
+      "resourceUrl": null,
+      "order": 31
+    },
+    {
+      "id": "cs_032",
+      "groupTitle": "Chapter 5: Algorithms",
+      "title": "5.1 The Concept of an Algorithm",
+      "resourceUrl": null,
+      "order": 32
+    },
+    {
+      "id": "cs_033",
+      "groupTitle": "Chapter 5: Algorithms",
+      "title": "5.2 Algorithm Representation",
+      "resourceUrl": null,
+      "order": 33
+    },
+    {
+      "id": "cs_034",
+      "groupTitle": "Chapter 5: Algorithms",
+      "title": "5.3 Algorithm Discovery",
+      "resourceUrl": null,
+      "order": 34
+    },
+    {
+      "id": "cs_035",
+      "groupTitle": "Chapter 5: Algorithms",
+      "title": "5.4 Iterative Structures",
+      "resourceUrl": null,
+      "order": 35
+    },
+    {
+      "id": "cs_036",
+      "groupTitle": "Chapter 5: Algorithms",
+      "title": "5.5 Recursive Structures",
+      "resourceUrl": null,
+      "order": 36
+    },
+    {
+      "id": "cs_037",
+      "groupTitle": "Chapter 5: Algorithms",
+      "title": "5.6 Efficiency and Correctness",
+      "resourceUrl": null,
+      "order": 37
+    },
+    {
+      "id": "cs_038",
+      "groupTitle": "Chapter 6: Programming Languages",
+      "title": "6.1 Historical Perspective",
+      "resourceUrl": null,
+      "order": 38
+    },
+    {
+      "id": "cs_039",
+      "groupTitle": "Chapter 6: Programming Languages",
+      "title": "6.2 Traditional Programming Concepts",
+      "resourceUrl": null,
+      "order": 39
+    },
+    {
+      "id": "cs_040",
+      "groupTitle": "Chapter 6: Programming Languages",
+      "title": "6.3 Procedural Units",
+      "resourceUrl": null,
+      "order": 40
+    },
+    {
+      "id": "cs_041",
+      "groupTitle": "Chapter 6: Programming Languages",
+      "title": "6.4 Language Implementation",
+      "resourceUrl": null,
+      "order": 41
+    },
+    {
+      "id": "cs_042",
+      "groupTitle": "Chapter 6: Programming Languages",
+      "title": "6.5 Object-Oriented Programming",
+      "resourceUrl": null,
+      "order": 42
+    },
+    {
+      "id": "cs_043",
+      "groupTitle": "Chapter 6: Programming Languages",
+      "title": "*6.6 Programming Concurrent Activities",
+      "resourceUrl": null,
+      "order": 43
+    },
+    {
+      "id": "cs_044",
+      "groupTitle": "Chapter 6: Programming Languages",
+      "title": "*6.7 Declarative Programming",
+      "resourceUrl": null,
+      "order": 44
+    },
+    {
+      "id": "cs_045",
+      "groupTitle": "Chapter 7: Software Engineering",
+      "title": "7.1 The Software Engineering Discipline",
+      "resourceUrl": null,
+      "order": 45
+    },
+    {
+      "id": "cs_046",
+      "groupTitle": "Chapter 7: Software Engineering",
+      "title": "7.2 The Software Life Cycle",
+      "resourceUrl": null,
+      "order": 46
+    },
+    {
+      "id": "cs_047",
+      "groupTitle": "Chapter 7: Software Engineering",
+      "title": "7.3 Software Engineering Methodologies",
+      "resourceUrl": null,
+      "order": 47
+    },
+    {
+      "id": "cs_048",
+      "groupTitle": "Chapter 7: Software Engineering",
+      "title": "7.4 Modularity",
+      "resourceUrl": null,
+      "order": 48
+    },
+    {
+      "id": "cs_049",
+      "groupTitle": "Chapter 7: Software Engineering",
+      "title": "7.5 Tools of the Trade",
+      "resourceUrl": null,
+      "order": 49
+    },
+    {
+      "id": "cs_050",
+      "groupTitle": "Chapter 7: Software Engineering",
+      "title": "7.6 Quality Assurance",
+      "resourceUrl": null,
+      "order": 50
+    },
+    {
+      "id": "cs_051",
+      "groupTitle": "Chapter 7: Software Engineering",
+      "title": "7.7 Documentation",
+      "resourceUrl": null,
+      "order": 51
+    },
+    {
+      "id": "cs_052",
+      "groupTitle": "Chapter 7: Software Engineering",
+      "title": "7.8 The Human-Machine Interface",
+      "resourceUrl": null,
+      "order": 52
+    },
+    {
+      "id": "cs_053",
+      "groupTitle": "Chapter 7: Software Engineering",
+      "title": "7.9 Software Ownership and Liability",
+      "resourceUrl": null,
+      "order": 53
+    },
+    {
+      "id": "cs_054",
+      "groupTitle": "Chapter 8: Data Abstractions",
+      "title": "8.1 Basic Data Structures",
+      "resourceUrl": null,
+      "order": 54
+    },
+    {
+      "id": "cs_055",
+      "groupTitle": "Chapter 8: Data Abstractions",
+      "title": "8.2 Related Concepts",
+      "resourceUrl": null,
+      "order": 55
+    },
+    {
+      "id": "cs_056",
+      "groupTitle": "Chapter 8: Data Abstractions",
+      "title": "8.3 Implementing Data Structures",
+      "resourceUrl": null,
+      "order": 56
+    },
+    {
+      "id": "cs_057",
+      "groupTitle": "Chapter 8: Data Abstractions",
+      "title": "8.4 A Short Case Study",
+      "resourceUrl": null,
+      "order": 57
+    },
+    {
+      "id": "cs_058",
+      "groupTitle": "Chapter 8: Data Abstractions",
+      "title": "8.5 Customized Data Types",
+      "resourceUrl": null,
+      "order": 58
+    },
+    {
+      "id": "cs_059",
+      "groupTitle": "Chapter 8: Data Abstractions",
+      "title": "8.6 Classes and Objects",
+      "resourceUrl": null,
+      "order": 59
+    },
+    {
+      "id": "cs_060",
+      "groupTitle": "Chapter 8: Data Abstractions",
+      "title": "*8.7 Pointers in Machine Language",
+      "resourceUrl": null,
+      "order": 60
+    },
+    {
+      "id": "cs_061",
+      "groupTitle": "Chapter 9: Database Systems",
+      "title": "9.1 Database Fundamentals",
+      "resourceUrl": null,
+      "order": 61
+    },
+    {
+      "id": "cs_062",
+      "groupTitle": "Chapter 9: Database Systems",
+      "title": "9.2 The Relational Model",
+      "resourceUrl": null,
+      "order": 62
+    },
+    {
+      "id": "cs_063",
+      "groupTitle": "Chapter 9: Database Systems",
+      "title": "*9.3 Object-Oriented Databases",
+      "resourceUrl": null,
+      "order": 63
+    },
+    {
+      "id": "cs_064",
+      "groupTitle": "Chapter 9: Database Systems",
+      "title": "*9.4 Maintaining Database Integrity",
+      "resourceUrl": null,
+      "order": 64
+    },
+    {
+      "id": "cs_065",
+      "groupTitle": "Chapter 9: Database Systems",
+      "title": "*9.5 Traditional File Structures",
+      "resourceUrl": null,
+      "order": 65
+    },
+    {
+      "id": "cs_066",
+      "groupTitle": "Chapter 9: Database Systems",
+      "title": "9.6 Data Mining",
+      "resourceUrl": null,
+      "order": 66
+    },
+    {
+      "id": "cs_067",
+      "groupTitle": "Chapter 9: Database Systems",
+      "title": "9.7 Social Impact of Database Technology",
+      "resourceUrl": null,
+      "order": 67
+    },
+    {
+      "id": "cs_068",
+      "groupTitle": "Chapter 10: Computer Graphics",
+      "title": "10.1 The Scope of Computer Graphics",
+      "resourceUrl": null,
+      "order": 68
+    },
+    {
+      "id": "cs_069",
+      "groupTitle": "Chapter 10: Computer Graphics",
+      "title": "10.2 Overview of 3D Graphics",
+      "resourceUrl": null,
+      "order": 69
+    },
+    {
+      "id": "cs_070",
+      "groupTitle": "Chapter 10: Computer Graphics",
+      "title": "10.3 Modeling",
+      "resourceUrl": null,
+      "order": 70
+    },
+    {
+      "id": "cs_071",
+      "groupTitle": "Chapter 10: Computer Graphics",
+      "title": "10.4 Rendering",
+      "resourceUrl": null,
+      "order": 71
+    },
+    {
+      "id": "cs_072",
+      "groupTitle": "Chapter 10: Computer Graphics",
+      "title": "*10.5 Dealing with Global Lighting",
+      "resourceUrl": null,
+      "order": 72
+    },
+    {
+      "id": "cs_073",
+      "groupTitle": "Chapter 10: Computer Graphics",
+      "title": "10.6 Animation",
+      "resourceUrl": null,
+      "order": 73
+    },
+    {
+      "id": "cs_074",
+      "groupTitle": "Chapter 11: Artificial Intelligence",
+      "title": "11.1 Intelligence and Machines",
+      "resourceUrl": null,
+      "order": 74
+    },
+    {
+      "id": "cs_075",
+      "groupTitle": "Chapter 11: Artificial Intelligence",
+      "title": "11.2 Perception",
+      "resourceUrl": null,
+      "order": 75
+    },
+    {
+      "id": "cs_076",
+      "groupTitle": "Chapter 11: Artificial Intelligence",
+      "title": "11.3 Reasoning",
+      "resourceUrl": null,
+      "order": 76
+    },
+    {
+      "id": "cs_077",
+      "groupTitle": "Chapter 11: Artificial Intelligence",
+      "title": "11.4 Additional Areas of Research",
+      "resourceUrl": null,
+      "order": 77
+    },
+    {
+      "id": "cs_078",
+      "groupTitle": "Chapter 11: Artificial Intelligence",
+      "title": "11.5 Artificial Neural Networks",
+      "resourceUrl": null,
+      "order": 78
+    },
+    {
+      "id": "cs_079",
+      "groupTitle": "Chapter 11: Artificial Intelligence",
+      "title": "11.6 Robotics",
+      "resourceUrl": null,
+      "order": 79
+    },
+    {
+      "id": "cs_080",
+      "groupTitle": "Chapter 11: Artificial Intelligence",
+      "title": "11.7 Considering the Consequences",
+      "resourceUrl": null,
+      "order": 80
+    },
+    {
+      "id": "cs_081",
+      "groupTitle": "Chapter 12: Theory of Computation",
+      "title": "12.1 Functions and Their Computation",
+      "resourceUrl": null,
+      "order": 81
+    },
+    {
+      "id": "cs_082",
+      "groupTitle": "Chapter 12: Theory of Computation",
+      "title": "12.2 Turing Machines",
+      "resourceUrl": null,
+      "order": 82
+    },
+    {
+      "id": "cs_083",
+      "groupTitle": "Chapter 12: Theory of Computation",
+      "title": "12.3 Universal Programming Languages",
+      "resourceUrl": null,
+      "order": 83
+    },
+    {
+      "id": "cs_084",
+      "groupTitle": "Chapter 12: Theory of Computation",
+      "title": "12.4 A Noncomputable Function",
+      "resourceUrl": null,
+      "order": 84
+    },
+    {
+      "id": "cs_085",
+      "groupTitle": "Chapter 12: Theory of Computation",
+      "title": "12.5 Complexity of Problems",
+      "resourceUrl": null,
+      "order": 85
+    },
+    {
+      "id": "cs_086",
+      "groupTitle": "Chapter 12: Theory of Computation",
+      "title": "*12.6 Public-Key Cryptography",
+      "resourceUrl": null,
+      "order": 86
+    }
+  ]
+}

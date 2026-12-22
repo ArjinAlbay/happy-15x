@@ -131,7 +131,7 @@ export function ReportComposer({
                         onClick={() => toggleItem(opt.id)}
                         className={`text-xs px-2.5 py-1 rounded-md border transition-colors ${
                           active
-                            ? "bg-brand-yellow border-ink/25 text-ink font-medium"
+                            ? "bg-brand-yellow border-ink/25 text-brand-ink font-medium"
                             : "bg-panel border-line text-ink-muted hover:text-ink"
                         }`}
                       >
@@ -236,7 +236,7 @@ export function ReportComposer({
         <button
           type="submit"
           disabled={submitting}
-          className="rounded-lg bg-brand-yellow hover:bg-brand-yellowHover text-ink font-semibold text-sm px-5 py-2.5 border border-ink/15 disabled:opacity-50 transition-colors"
+          className="rounded-lg bg-brand-yellow hover:bg-brand-yellowHover text-brand-ink font-semibold text-sm px-5 py-2.5 border border-ink/15 disabled:opacity-50 transition-colors"
         >
           {submitting ? "Gönderiliyor..." : "Raporu Kaydet"}
         </button>

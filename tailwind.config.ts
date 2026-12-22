@@ -1,6 +1,7 @@
 import type { Config } from "tailwindcss";
 
 const config: Config = {
+  darkMode: "class",
   content: [
     "./src/pages/**/*.{js,ts,jsx,tsx,mdx}",
     "./src/components/**/*.{js,ts,jsx,tsx,mdx}",
@@ -18,6 +19,7 @@ const config: Config = {
         brand: {
           yellow: "var(--brand-yellow)",
           yellowHover: "var(--brand-yellow-hover)",
+          ink: "var(--brand-yellow-ink)",
         },
         line: "var(--border-line)",
         status: {

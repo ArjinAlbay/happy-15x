@@ -75,7 +75,7 @@ export function AdminQuickActions() {
         type="button"
         onClick={runBriefing}
         disabled={briefingBusy}
-        className="inline-flex items-center gap-2 rounded-lg bg-brand-yellow hover:bg-brand-yellowHover border border-ink/15 text-ink text-xs font-semibold px-3.5 py-2 disabled:opacity-50 transition-colors"
+        className="inline-flex items-center gap-2 rounded-lg bg-brand-yellow hover:bg-brand-yellowHover border border-ink/15 text-brand-ink text-xs font-semibold px-3.5 py-2 disabled:opacity-50 transition-colors"
       >
         <Sparkles className="w-3.5 h-3.5" />
         {briefingBusy ? "Özet üretiliyor..." : "Haftalık AI Özeti Üret"}

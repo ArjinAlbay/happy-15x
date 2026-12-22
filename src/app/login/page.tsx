@@ -2,6 +2,7 @@ import Image from "next/image";
 import { redirect } from "next/navigation";
 import { Role } from "@prisma/client";
 import { Github } from "lucide-react";
+import { ThemeToggle } from "@/components/theme-toggle";
 import { getCurrentUser, signIn } from "@/lib/auth";
 
 const ERROR_MESSAGES: Record<string, string> = {
@@ -40,22 +41,25 @@ export default async function LoginPage(props: {
   return (
     <main className="min-h-screen flex items-center justify-center px-6 py-12 bg-canvas">
       <div className="w-full max-w-md bg-panel border border-line rounded-xl p-8">
-        <div className="flex items-center gap-4 mb-8">
-          <Image
-            src="/hhs-logo.svg"
-            alt="Happy Hacking Space"
-            width={56}
-            height={46}
-            priority
-          />
-          <div>
-            <h1 className="font-display text-2xl font-bold tracking-tight text-ink">
-              happy-15x
-            </h1>
-            <p className="text-sm text-ink-muted">
-              Happy Hacking Space yazılım eğitimi paneli
-            </p>
+        <div className="flex items-start justify-between gap-4 mb-8">
+          <div className="flex items-center gap-4">
+            <Image
+              src="/hhs-logo.svg"
+              alt="Happy Hacking Space"
+              width={56}
+              height={46}
+              priority
+            />
+            <div>
+              <h1 className="font-display text-2xl font-bold tracking-tight text-ink">
+                happy-15x
+              </h1>
+              <p className="text-sm text-ink-muted">
+                Happy Hacking Space yazılım eğitimi paneli
+              </p>
+            </div>
           </div>
+          <ThemeToggle />
         </div>
 
         <p className="text-sm leading-relaxed text-ink-muted mb-6">
@@ -83,7 +87,7 @@ export default async function LoginPage(props: {
         <form action={handleGithubSignIn}>
           <button
             type="submit"
-            className="w-full inline-flex items-center justify-center gap-2.5 rounded-lg bg-brand-yellow hover:bg-brand-yellowHover text-ink font-semibold text-sm px-5 py-3 border border-ink/15 transition-colors"
+            className="w-full inline-flex items-center justify-center gap-2.5 rounded-lg bg-brand-yellow hover:bg-brand-yellowHover text-brand-ink font-semibold text-sm px-5 py-3 border border-ink/15 transition-colors"
           >
             <Github className="w-4 h-4" />
             GitHub ile Giriş Yap

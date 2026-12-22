@@ -142,7 +142,7 @@ export function AdminTeamsClient({
           <button
             type="submit"
             disabled={saving}
-            className="rounded-lg bg-brand-yellow hover:bg-brand-yellowHover border border-ink/15 text-ink font-semibold text-sm px-5 py-2 disabled:opacity-50 transition-colors"
+            className="rounded-lg bg-brand-yellow hover:bg-brand-yellowHover border border-ink/15 text-brand-ink font-semibold text-sm px-5 py-2 disabled:opacity-50 transition-colors"
           >
             {saving ? "Ekleniyor..." : "Takımı Oluştur"}
           </button>

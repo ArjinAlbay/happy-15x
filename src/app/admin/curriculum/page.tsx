@@ -25,7 +25,7 @@ export default async function AdminCurriculumPage() {
             Müfredat & AI Kontrolü
           </h1>
           <p className="text-sm text-ink-muted mt-1">
-            Python ve Community Science adımlarını yönet, ayrıca haftalık AI özetlerini takip et.
+            Python ve Computer Science adımlarını yönet, ayrıca haftalık AI özetlerini takip et.
           </p>
         </div>
         <AdminQuickActions />

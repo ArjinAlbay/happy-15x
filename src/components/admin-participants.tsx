@@ -136,7 +136,7 @@ export function AdminParticipantsClient({
           <button
             type="submit"
             disabled={saving}
-            className="rounded-lg bg-brand-yellow hover:bg-brand-yellowHover border border-ink/15 text-ink font-semibold text-sm px-4 py-2 disabled:opacity-50 transition-colors"
+            className="rounded-lg bg-brand-yellow hover:bg-brand-yellowHover border border-ink/15 text-brand-ink font-semibold text-sm px-4 py-2 disabled:opacity-50 transition-colors"
           >
             {saving ? "Ekleniyor..." : "Katılımcıyı Ekle"}
           </button>
@@ -172,7 +172,7 @@ export function AdminParticipantsClient({
                       <div className="font-medium text-ink">
                         {u.name ?? u.githubUsername}
                         {u.role === "ADMIN" && (
-                          <span className="ml-2 text-[11px] px-1.5 py-0.5 rounded bg-brand-yellow text-ink font-semibold">
+                          <span className="ml-2 text-[11px] px-1.5 py-0.5 rounded bg-brand-yellow text-brand-ink font-semibold">
                             Admin
                           </span>
                         )}

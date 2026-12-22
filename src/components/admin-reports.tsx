@@ -78,7 +78,7 @@ export function AdminReportsClient({
             onClick={() => setFilter(val)}
             className={`px-3 py-1.5 rounded-lg text-xs border transition-colors ${
               filter === val
-                ? "bg-brand-yellow border-ink/20 text-ink font-semibold"
+                ? "bg-brand-yellow border-ink/20 text-brand-ink font-semibold"
                 : "bg-panel border-line text-ink-muted hover:text-ink"
             }`}
           >

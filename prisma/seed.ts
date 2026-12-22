@@ -1,42 +1,81 @@
 import { PrismaClient, Role, TrackType, UserStatus } from "@prisma/client";
+import curriculumData from "./curriculum-data.json";
 
 const prisma = new PrismaClient();
 
 async function main() {
-  // 1. Temel eğitim parkurları (yalnızca yapısal başlıklar)
-  await prisma.learningTrack.upsert({
-    where: {
-      type_title: {
-        type: TrackType.PYTHON,
-        title: "Python",
-      },
+  const pythonTrack = await prisma.learningTrack.upsert({
+    where: { id: "track_python" },
+    update: {
+      title: "Python",
+      description: "freeCodeCamp Python (v9) eğitim adımları ve bireysel çalışmalar",
+      order: 1,
     },
-    update: {},
     create: {
+      id: "track_python",
       type: TrackType.PYTHON,
       title: "Python",
-      description: "freeCodeCamp Python eğitim adımları ve bireysel çalışmalar",
+      description: "freeCodeCamp Python (v9) eğitim adımları ve bireysel çalışmalar",
       order: 1,
     },
   });
 
-  await prisma.learningTrack.upsert({
-    where: {
-      type_title: {
-        type: TrackType.COMMUNITY_SCIENCE,
-        title: "Community Science",
-      },
+  const csTrack = await prisma.learningTrack.upsert({
+    where: { id: "track_community_science" },
+    update: {
+      title: "Computer Science",
+      description: "Computer Science: An Overview (Brookshear) kitap okuma adımları",
+      order: 2,
     },
-    update: {},
     create: {
+      id: "track_community_science",
       type: TrackType.COMMUNITY_SCIENCE,
-      title: "Community Science",
-      description: "Kitap okuma adımları ve paylaşımları",
+      title: "Computer Science",
+      description: "Computer Science: An Overview (Brookshear) kitap okuma adımları",
       order: 2,
     },
   });
 
-  // 2. Ortam değişkeninde tanımlı admin GitHub kullanıcı adları varsa önceden ekle
+  for (const item of curriculumData.python) {
+    await prisma.learningItem.upsert({
+      where: { id: item.id },
+      update: {
+        groupTitle: item.groupTitle,
+        title: item.title,
+        resourceUrl: item.resourceUrl,
+        order: item.order,
+      },
+      create: {
+        id: item.id,
+        trackId: pythonTrack.id,
+        groupTitle: item.groupTitle,
+        title: item.title,
+        resourceUrl: item.resourceUrl,
+        order: item.order,
+      },
+    });
+  }
+
+  for (const item of curriculumData.computerScience) {
+    await prisma.learningItem.upsert({
+      where: { id: item.id },
+      update: {
+        groupTitle: item.groupTitle,
+        title: item.title,
+        resourceUrl: item.resourceUrl,
+        order: item.order,
+      },
+      create: {
+        id: item.id,
+        trackId: csTrack.id,
+        groupTitle: item.groupTitle,
+        title: item.title,
+        resourceUrl: item.resourceUrl,
+        order: item.order,
+      },
+    });
+  }
+
   const adminUsernames = (process.env.ADMIN_GITHUB_USERNAMES ?? "")
     .split(",")
     .map((u) => u.trim().toLowerCase())
@@ -54,7 +93,9 @@ async function main() {
     });
   }
 
-  console.log("happy-15x seed tamamlandı.");
+  console.log(
+    `happy-15x seed tamamlandı: ${curriculumData.python.length} Python + ${curriculumData.computerScience.length} Computer Science adımı.`,
+  );
 }
 
 main()

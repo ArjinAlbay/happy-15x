@@ -96,6 +96,7 @@ model LearningItem {
   id          String        @id @default(cuid())
   trackId     String
   track       LearningTrack @relation(fields: [trackId], references: [id], onDelete: Cascade)
+  groupTitle  String?
   title       String
   resourceUrl String?
   order       Int           @default(0)
