@@ -1234,5 +1234,189 @@
       "resourceUrl": null,
       "order": 86
     }
+  ],
+  "gitGithub": [
+    {
+      "id": "git_001",
+      "groupTitle": "1. Git ve GitHub'ı Tanıma",
+      "title": "[Lecture] Git nedir?",
+      "resourceUrl": null,
+      "order": 1
+    },
+    {
+      "id": "git_002",
+      "groupTitle": "1. Git ve GitHub'ı Tanıma",
+      "title": "[Lecture] GitHub nedir?",
+      "resourceUrl": null,
+      "order": 2
+    },
+    {
+      "id": "git_003",
+      "groupTitle": "1. Git ve GitHub'ı Tanıma",
+      "title": "[Lecture] Git ve GitHub arasındaki fark nedir?",
+      "resourceUrl": null,
+      "order": 3
+    },
+    {
+      "id": "git_004",
+      "groupTitle": "1. Git ve GitHub'ı Tanıma",
+      "title": "[Lecture] Version Control (Sürüm Kontrolü) nedir?",
+      "resourceUrl": null,
+      "order": 4
+    },
+    {
+      "id": "git_005",
+      "groupTitle": "1. Git ve GitHub'ı Tanıma",
+      "title": "[Lecture] Repository nedir?",
+      "resourceUrl": null,
+      "order": 5
+    },
+    {
+      "id": "git_006",
+      "groupTitle": "1. Git ve GitHub'ı Tanıma",
+      "title": "[Lecture] Commit nedir?",
+      "resourceUrl": null,
+      "order": 6
+    },
+    {
+      "id": "git_007",
+      "groupTitle": "2. GitHub Hesabı ve Repository",
+      "title": "[Workshop] GitHub hesabı oluştur",
+      "resourceUrl": null,
+      "order": 7
+    },
+    {
+      "id": "git_008",
+      "groupTitle": "2. GitHub Hesabı ve Repository",
+      "title": "[Workshop] Profilini düzenle",
+      "resourceUrl": null,
+      "order": 8
+    },
+    {
+      "id": "git_009",
+      "groupTitle": "2. GitHub Hesabı ve Repository",
+      "title": "[Workshop] Kendi repository'ni oluştur",
+      "resourceUrl": null,
+      "order": 9
+    },
+    {
+      "id": "git_010",
+      "groupTitle": "2. GitHub Hesabı ve Repository",
+      "title": "[Lecture] Public ve Private repository farkını öğren",
+      "resourceUrl": null,
+      "order": 10
+    },
+    {
+      "id": "git_011",
+      "groupTitle": "2. GitHub Hesabı ve Repository",
+      "title": "[Workshop] Repository içerisine README dosyası ekle",
+      "resourceUrl": null,
+      "order": 11
+    },
+    {
+      "id": "git_012",
+      "groupTitle": "2. GitHub Hesabı ve Repository",
+      "title": "[Workshop] Repository içerisine basit bir dosya yükle",
+      "resourceUrl": null,
+      "order": 12
+    },
+    {
+      "id": "git_013",
+      "groupTitle": "3. Git Temelleri",
+      "title": "[Workshop] Git'i bilgisayarına kur",
+      "resourceUrl": null,
+      "order": 13
+    },
+    {
+      "id": "git_014",
+      "groupTitle": "3. Git Temelleri",
+      "title": "[Workshop] Git'i yerel olarak kullanmayı öğren",
+      "resourceUrl": null,
+      "order": 14
+    },
+    {
+      "id": "git_015",
+      "groupTitle": "3. Git Temelleri",
+      "title": "[Lecture] Local ve Remote Repository kavramlarını öğren",
+      "resourceUrl": null,
+      "order": 15
+    },
+    {
+      "id": "git_016",
+      "groupTitle": "3. Git Temelleri",
+      "title": "[Workshop] Dosyalardaki değişiklikleri takip et",
+      "resourceUrl": null,
+      "order": 16
+    },
+    {
+      "id": "git_017",
+      "groupTitle": "3. Git Temelleri",
+      "title": "[Workshop] Değişiklikleri kaydet (Commit)",
+      "resourceUrl": null,
+      "order": 17
+    },
+    {
+      "id": "git_018",
+      "groupTitle": "3. Git Temelleri",
+      "title": "[Workshop] Değişiklikleri GitHub'a gönder (Push)",
+      "resourceUrl": null,
+      "order": 18
+    },
+    {
+      "id": "git_019",
+      "groupTitle": "3. Git Temelleri",
+      "title": "[Workshop] GitHub'daki değişiklikleri bilgisayarına al (Pull)",
+      "resourceUrl": null,
+      "order": 19
+    },
+    {
+      "id": "git_020",
+      "groupTitle": "4. Küçük Uygulama",
+      "title": "[Lab] Basit bir Python dosyası oluştur",
+      "resourceUrl": null,
+      "order": 20
+    },
+    {
+      "id": "git_021",
+      "groupTitle": "4. Küçük Uygulama",
+      "title": "[Lab] Dosyayı kendi repository'ne ekle",
+      "resourceUrl": null,
+      "order": 21
+    },
+    {
+      "id": "git_022",
+      "groupTitle": "4. Küçük Uygulama",
+      "title": "[Lab] İlk commit'ini oluştur",
+      "resourceUrl": null,
+      "order": 22
+    },
+    {
+      "id": "git_023",
+      "groupTitle": "4. Küçük Uygulama",
+      "title": "[Lab] Dosyada değişiklik yap",
+      "resourceUrl": null,
+      "order": 23
+    },
+    {
+      "id": "git_024",
+      "groupTitle": "4. Küçük Uygulama",
+      "title": "[Lab] Yeni değişikliği commit et",
+      "resourceUrl": null,
+      "order": 24
+    },
+    {
+      "id": "git_025",
+      "groupTitle": "4. Küçük Uygulama",
+      "title": "[Lab] Değişiklikleri GitHub'a gönder",
+      "resourceUrl": null,
+      "order": 25
+    },
+    {
+      "id": "git_026",
+      "groupTitle": "4. Küçük Uygulama",
+      "title": "[Lab] GitHub üzerinden dosyanın geçmişini incele",
+      "resourceUrl": null,
+      "order": 26
+    }
   ]
 }

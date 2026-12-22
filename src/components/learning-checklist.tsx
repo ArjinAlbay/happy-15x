@@ -12,6 +12,7 @@ import {
   Code2,
   ExternalLink,
   FilePlus2,
+  GitBranch,
   X,
 } from "lucide-react";
 import {
@@ -183,6 +184,7 @@ export function LearningChecklist({ tracks }: { tracks: TrackView[] }) {
           (i) => statuses[i.id] === "COMPLETED",
         ).length;
         const isPython = track.title.toLowerCase().includes("python");
+        const isGit = track.title.toLowerCase().includes("git");
 
         return (
           <details
@@ -193,7 +195,9 @@ export function LearningChecklist({ tracks }: { tracks: TrackView[] }) {
             <summary className="cursor-pointer list-none px-5 py-4 flex items-center justify-between gap-4 hover:bg-canvas/60 transition-colors select-none">
               <div className="flex items-center gap-3 min-w-0">
                 <StatusRing completed={trackDone} total={track.items.length} />
-                {isPython ? (
+                {isGit ? (
+                  <GitBranch className="w-5 h-5 text-ink shrink-0" />
+                ) : isPython ? (
                   <Code2 className="w-5 h-5 text-ink shrink-0" />
                 ) : (
                   <BookOpen className="w-5 h-5 text-ink shrink-0" />

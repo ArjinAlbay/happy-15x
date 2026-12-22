@@ -8,6 +8,7 @@ import {
   ChevronRight,
   Code2,
   ExternalLink,
+  GitBranch,
   Plus,
   Trash2,
 } from "lucide-react";
@@ -165,6 +166,7 @@ export function AdminCurriculumClient({
         {tracks.map((track, trackIdx) => {
           const groups = groupItemsByTitle(track.items);
           const isPython = track.title.toLowerCase().includes("python");
+          const isGit = track.title.toLowerCase().includes("git");
 
           return (
             <details
@@ -175,7 +177,9 @@ export function AdminCurriculumClient({
               <summary className="cursor-pointer list-none px-5 py-4 flex items-center justify-between gap-4 hover:bg-canvas/60 transition-colors select-none">
                 <div className="flex items-center gap-3 min-w-0">
                   <span className="w-4 h-4 rounded-full border border-ink-muted/60 shrink-0" />
-                  {isPython ? (
+                  {isGit ? (
+                    <GitBranch className="w-5 h-5 text-ink shrink-0" />
+                  ) : isPython ? (
                     <Code2 className="w-5 h-5 text-ink shrink-0" />
                   ) : (
                     <BookOpen className="w-5 h-5 text-ink shrink-0" />

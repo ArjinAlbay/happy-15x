@@ -20,6 +20,7 @@ enum UserStatus {
 }
 
 enum TrackType {
+  GIT_GITHUB
   PYTHON
   COMMUNITY_SCIENCE
 }
