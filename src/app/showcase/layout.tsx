@@ -1,3 +1,5 @@
+import { cookies } from "next/headers";
+import { Role } from "@prisma/client";
 import { AppShell } from "@/components/app-shell";
 import { requireUser } from "@/lib/auth";
 
@@ -9,5 +11,18 @@ export default async function ShowcaseLayout({
   children: React.ReactNode;
 }) {
   const user = await requireUser();
-  return <AppShell user={user}>{children}</AppShell>;
+  const cookieStore = await cookies();
+  const savedMode = cookieStore.get("happy15x_view")?.value;
+  const viewMode =
+    user.role === Role.ADMIN && savedMode === "participant"
+      ? "participant"
+      : user.role === Role.ADMIN
+        ? "admin"
+        : "participant";
+
+  return (
+    <AppShell user={user} viewMode={viewMode}>
+      {children}
+    </AppShell>
+  );
 }

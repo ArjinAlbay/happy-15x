@@ -133,15 +133,19 @@ export function AppShell({ user, viewMode, children }: AppShellProps) {
         <div>
           {isAdminUser && (
             <div className="px-3 pb-3">
-              <Link
-                href={showAdminNav ? "/dashboard" : "/admin"}
+              <a
+                href={
+                  showAdminNav
+                    ? "/api/view-mode?mode=participant"
+                    : "/api/view-mode?mode=admin"
+                }
                 className="w-full inline-flex items-center justify-center gap-2 rounded-lg border border-line bg-canvas hover:bg-brand-yellow/35 text-ink text-xs font-medium px-3 py-2 transition-colors"
               >
                 <ArrowLeftRight className="w-3.5 h-3.5 shrink-0" />
                 <span>
                   {showAdminNav ? "Katılımcı Panelini Gör" : "Admin Paneline Dön"}
                 </span>
-              </Link>
+              </a>
             </div>
           )}
 
