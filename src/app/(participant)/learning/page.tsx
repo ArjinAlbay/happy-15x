@@ -1,30 +1,61 @@
 import { LearningChecklist } from "@/components/learning-checklist";
+import { ReportNudgeMascot } from "@/components/report-nudge-mascot";
 import { requireUser } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
+import {
+  computeReportNudgeStatus,
+  computeUserTrackTimeline,
+  safeLoadUserTrackSchedules,
+  serializeTrackSchedule,
+} from "@/lib/schedule";
 
 export default async function LearningPage() {
   const user = await requireUser();
 
-  const [tracks, progressRows] = await Promise.all([
-    prisma.learningTrack.findMany({
-      include: {
-        items: {
-          orderBy: [{ order: "asc" }, { createdAt: "asc" }],
+  const [tracks, progressRows, trackOverrides, latestReport] =
+    await Promise.all([
+      prisma.learningTrack.findMany({
+        include: {
+          items: {
+            orderBy: [{ order: "asc" }, { createdAt: "asc" }],
+          },
         },
-      },
-      orderBy: { order: "asc" },
-    }),
-    prisma.learningProgress.findMany({
-      where: { userId: user.id },
-    }),
-  ]);
+        orderBy: { order: "asc" },
+      }),
+      prisma.learningProgress.findMany({
+        where: { userId: user.id },
+      }),
+      safeLoadUserTrackSchedules(user.id),
+      prisma.report.findFirst({
+        where: { userId: user.id },
+        orderBy: { createdAt: "desc" },
+        select: { createdAt: true },
+      }),
+    ]);
 
+  const timeline = computeUserTrackTimeline({
+    userCreatedAt: user.createdAt,
+    tracks,
+    progress: progressRows,
+    overrides: trackOverrides,
+  });
+
+  const nudge = computeReportNudgeStatus({
+    lastReportAt: latestReport?.createdAt ?? null,
+    userCreatedAt: user.createdAt,
+    timeline,
+  });
+
+  const scheduleByTrackId = new Map(
+    timeline.map((s) => [s.trackId, serializeTrackSchedule(s)]),
+  );
   const progressByItem = new Map(progressRows.map((p) => [p.itemId, p.status]));
 
   const viewTracks = tracks.map((track) => ({
     id: track.id,
     title: track.title,
     description: track.description,
+    schedule: scheduleByTrackId.get(track.id) ?? null,
     items: track.items.map((item) => ({
       id: item.id,
       groupTitle: item.groupTitle,
@@ -42,9 +73,11 @@ export default async function LearningPage() {
           Eğitimlerim
         </h1>
         <p className="text-sm text-ink-muted mt-1">
-          Bitirdiğin adımları kendi ritminde işaretleyebilirsin. Haftalık özetini Raporlarım sayfasından paylaşman yeterli.
+          Her eğitimin kendi süresi vardır ve sıradaki eğitimin süresi önceki tamamlandığında otomatik başlar.
         </p>
       </header>
+
+      <ReportNudgeMascot nudge={nudge} variant="compact" />
 
       <LearningChecklist tracks={viewTracks} />
     </div>

@@ -2,13 +2,20 @@ import Image from "next/image";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ProgressStatus } from "@prisma/client";
-import { ArrowLeft, ExternalLink } from "lucide-react";
+import { ArrowLeft, Clock, ExternalLink } from "lucide-react";
 import { AdminParticipantNote } from "@/components/admin-participant-note";
+import { AdminParticipantSchedule } from "@/components/admin-participant-schedule";
 import { MarkdownView } from "@/components/markdown-view";
 import { getAppProfile } from "@/config/profile";
 import { groupItemsByTitle } from "@/lib/curriculum-ui";
 import { formatDateTimeTR, formatDateTR, formatWeekRangeTR } from "@/lib/dates";
 import { prisma } from "@/lib/prisma";
+import {
+  computeReportNudgeStatus,
+  computeUserTrackTimeline,
+  safeLoadUserTrackSchedules,
+  serializeTrackSchedule,
+} from "@/lib/schedule";
 import {
   getUserDisplayName,
   getUserHandle,
@@ -29,7 +36,7 @@ export default async function AdminParticipantDetailPage(props: {
   const profile = getAppProfile();
   const { githubSync, meetings } = profile.features;
 
-  const [participant, tracks, githubEvents, meetingAttendances] =
+  const [participant, tracks, trackOverrides, githubEvents, meetingAttendances] =
     await Promise.all([
       prisma.user.findUnique({
         where: { id },
@@ -48,6 +55,7 @@ export default async function AdminParticipantDetailPage(props: {
         },
         orderBy: { order: "asc" },
       }),
+      safeLoadUserTrackSchedules(id),
       githubSync
         ? prisma.githubEvent.findMany({
             where: { userId: id },
@@ -73,6 +81,19 @@ export default async function AdminParticipantDetailPage(props: {
 
   const handle = getUserHandle(participant);
   const displayName = getUserDisplayName(participant);
+
+  const timeline = computeUserTrackTimeline({
+    userCreatedAt: participant.createdAt,
+    tracks,
+    progress: participant.progress,
+    overrides: trackOverrides,
+  });
+
+  const nudge = computeReportNudgeStatus({
+    lastReportAt: participant.reports[0]?.createdAt ?? null,
+    userCreatedAt: participant.createdAt,
+    timeline,
+  });
 
   const progressMap = new Map(
     participant.progress.map((p) => [p.itemId, p.status]),
@@ -130,6 +151,12 @@ export default async function AdminParticipantDetailPage(props: {
                   </Link>
                 )}
                 <span>Son aktivite: {formatDateTR(participant.lastActiveAt)}</span>
+                {nudge.daysSinceReport >= 2 && (
+                  <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-status-alert/10 border border-status-alert/30 text-status-alert font-medium">
+                    <Clock className="w-3 h-3" />
+                    {nudge.daysSinceReport} gündür rapor girmedi
+                  </span>
+                )}
               </div>
             </div>
           </div>
@@ -158,6 +185,11 @@ export default async function AdminParticipantDetailPage(props: {
       <AdminParticipantNote
         userId={participant.id}
         initialNote={participant.adminNote}
+      />
+
+      <AdminParticipantSchedule
+        userId={participant.id}
+        schedules={timeline.map(serializeTrackSchedule)}
       />
 
       <section className="grid grid-cols-1 lg:grid-cols-2 gap-6">

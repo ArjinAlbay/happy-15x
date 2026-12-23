@@ -1,49 +1,143 @@
 import Link from "next/link";
+import { ProgressStatus, Role, UserStatus } from "@prisma/client";
+import { AlertTriangle, CalendarClock, Clock } from "lucide-react";
 import { AdminAnnouncementForm } from "@/components/admin-announcement-form";
 import { AdminQuickActions } from "@/components/admin-quick-actions";
-import { MarkdownView } from "@/components/markdown-view";
 import { getAppProfile } from "@/config/profile";
-import { formatDateTimeTR } from "@/lib/dates";
+import { formatDateTR } from "@/lib/dates";
 import { prisma } from "@/lib/prisma";
+import {
+  computeReportNudgeStatus,
+  computeUserTrackTimeline,
+  safeLoadAllTrackSchedules,
+} from "@/lib/schedule";
 import { buildWeeklySummary } from "@/lib/summary";
+import { getUserDisplayName, getUserHandle } from "@/lib/user-handle";
 
 export default async function AdminDashboardPage() {
   const profile = getAppProfile();
   const githubSyncEnabled = profile.features.githubSync;
 
-  const [summary, briefings, announcement] = await Promise.all([
-    buildWeeklySummary(),
-    prisma.aiBriefing.findMany({
-      orderBy: { createdAt: "desc" },
-      take: 5,
-    }),
-    prisma.announcement.findFirst({
-      orderBy: { updatedAt: "desc" },
-    }),
-  ]);
-  const latestBriefing = briefings[0] ?? null;
-  const previousBriefings = briefings.slice(1);
+  const [summary, announcement, tracks, participants, allOverrides] =
+    await Promise.all([
+      buildWeeklySummary(),
+      prisma.announcement.findFirst({
+        orderBy: { updatedAt: "desc" },
+      }),
+      prisma.learningTrack.findMany({
+        include: { items: { select: { id: true } } },
+        orderBy: { order: "asc" },
+      }),
+      prisma.user.findMany({
+        where: { role: Role.PARTICIPANT, status: { not: UserStatus.PAUSED } },
+        select: {
+          id: true,
+          name: true,
+          username: true,
+          githubUsername: true,
+          createdAt: true,
+          progress: {
+            where: { status: ProgressStatus.COMPLETED },
+            select: { itemId: true, status: true, completedAt: true, updatedAt: true },
+          },
+          reports: {
+            orderBy: { createdAt: "desc" },
+            take: 1,
+            select: { createdAt: true },
+          },
+        },
+      }),
+      safeLoadAllTrackSchedules(),
+    ]);
+
+  const overridesByUser = new Map<
+    string,
+    Array<{ trackId: string; durationDays: number | null; startedAt: Date | null }>
+  >();
+  for (const ov of allOverrides) {
+    const list = overridesByUser.get(ov.userId) ?? [];
+    list.push(ov);
+    overridesByUser.set(ov.userId, list);
+  }
+
+  const overdueReportUsers: Array<{
+    id: string;
+    name: string;
+    handle: string;
+    daysSinceReport: number;
+  }> = [];
+
+  const deadlineAlertUsers: Array<{
+    id: string;
+    name: string;
+    handle: string;
+    trackTitle: string;
+    state: "OVERDUE" | "DUE_SOON";
+    remainingDays: number;
+    overdueDays: number;
+    deadlineLabel: string;
+  }> = [];
+
+  for (const p of participants) {
+    const timeline = computeUserTrackTimeline({
+      userCreatedAt: p.createdAt,
+      tracks,
+      progress: p.progress,
+      overrides: overridesByUser.get(p.id) ?? [],
+    });
+    const nudge = computeReportNudgeStatus({
+      lastReportAt: p.reports[0]?.createdAt ?? null,
+      userCreatedAt: p.createdAt,
+      timeline,
+    });
+
+    const displayName = getUserDisplayName(p);
+    const handle = getUserHandle(p);
+
+    if (nudge.daysSinceReport >= 2 && !timeline.every((t) => t.isCompleted)) {
+      overdueReportUsers.push({
+        id: p.id,
+        name: displayName,
+        handle,
+        daysSinceReport: nudge.daysSinceReport,
+      });
+    }
+
+    const urgentTrack = timeline.find(
+      (t) => t.state === "OVERDUE" || t.state === "DUE_SOON",
+    );
+    if (urgentTrack && urgentTrack.deadlineAt) {
+      deadlineAlertUsers.push({
+        id: p.id,
+        name: displayName,
+        handle,
+        trackTitle: urgentTrack.title,
+        state: urgentTrack.state === "OVERDUE" ? "OVERDUE" : "DUE_SOON",
+        remainingDays: Math.max(0, urgentTrack.remainingDays ?? 0),
+        overdueDays: urgentTrack.overdueDays,
+        deadlineLabel: formatDateTR(urgentTrack.deadlineAt),
+      });
+    }
+  }
+
+  overdueReportUsers.sort((a, b) => b.daysSinceReport - a.daysSinceReport);
+  deadlineAlertUsers.sort((a, b) => {
+    if (a.state !== b.state) return a.state === "OVERDUE" ? -1 : 1;
+    return b.overdueDays - a.overdueDays || a.remainingDays - b.remainingDays;
+  });
 
   return (
     <div className="space-y-8">
-      <header className="pb-6 border-b border-line flex flex-col gap-4">
-        <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
-          <div>
-            <h1 className="font-display text-2xl sm:text-3xl font-bold tracking-tight text-ink">
-              Yönetim Özeti
-            </h1>
-            <p className="text-sm text-ink-muted mt-1">
-              Hafta: {summary.weekLabel} — Harici AI araçları için canlı özet:{" "}
-              <Link
-                href="/api/admin/summary"
-                target="_blank"
-                className="font-mono text-xs text-ink underline underline-offset-4"
-              >
-                /api/admin/summary
-              </Link>
-            </p>
-          </div>
+      <header className="pb-6 border-b border-line flex flex-col sm:flex-row sm:items-end justify-between gap-4">
+        <div>
+          <h1 className="font-display text-2xl sm:text-3xl font-bold tracking-tight text-ink">
+            Yönetim Özeti
+          </h1>
+          <p className="text-sm text-ink-muted mt-1">
+            Hafta: {summary.weekLabel} — Katılımcı ilerlemeleri, eğitim takvimleri ve rapor durumu.
+          </p>
         </div>
+
         <AdminQuickActions githubSyncEnabled={githubSyncEnabled} />
       </header>
 
@@ -101,54 +195,8 @@ export default async function AdminDashboardPage() {
         )}
       </section>
 
-      <section className="bg-panel border border-line rounded-xl p-6 space-y-3">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <h2 className="font-display text-lg font-semibold text-ink">
-            Son AI Brifingi
-          </h2>
-          {latestBriefing && (
-            <span className="text-xs font-mono text-ink-muted">
-              {latestBriefing.model} — {formatDateTimeTR(latestBriefing.createdAt)}
-            </span>
-          )}
-        </div>
-
-        {latestBriefing ? (
-          <div className="bg-canvas border border-line rounded-lg p-4">
-            <MarkdownView content={latestBriefing.summaryMarkdown} />
-          </div>
-        ) : (
-          <p className="text-sm text-ink-muted">
-            Henüz brifing üretilmedi. Yukarıdaki &ldquo;Haftalık AI Özeti Üret&rdquo; butonunu kullanarak veya{" "}
-            <code className="font-mono text-xs">/api/admin/summary</code> üzerinden dış AI asistanınla özet alabilirsin.
-          </p>
-        )}
-
-        {previousBriefings.length > 0 && (
-          <div className="space-y-2 pt-2 border-t border-line">
-            <div className="text-xs font-medium text-ink-muted">
-              Önceki Brifingler
-            </div>
-            {previousBriefings.map((b) => (
-              <details
-                key={b.id}
-                className="rounded-lg border border-line bg-canvas px-4 py-2.5"
-              >
-                <summary className="cursor-pointer text-xs font-medium text-ink flex items-center justify-between">
-                  <span>{formatDateTimeTR(b.createdAt)}</span>
-                  <span className="font-mono text-ink-muted">{b.model}</span>
-                </summary>
-                <div className="mt-3 pt-2 border-t border-line">
-                  <MarkdownView content={b.summaryMarkdown} />
-                </div>
-              </details>
-            ))}
-          </div>
-        )}
-      </section>
-
       <section className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-        <div className="bg-panel border border-line rounded-xl p-5 space-y-4">
+        <div className="bg-panel border border-line rounded-xl p-5 space-y-5">
           <div className="flex items-center justify-between">
             <h2 className="font-display text-base font-semibold text-ink">
               Dikkat Çeken Sinyaller
@@ -157,25 +205,111 @@ export default async function AdminDashboardPage() {
               href="/admin/reports"
               className="text-xs font-medium text-ink underline underline-offset-4"
             >
-              Tüm raporlar
+              Raporlara git
             </Link>
           </div>
 
-          <div className="space-y-3 text-sm">
-            <div>
-              <div className="text-xs font-medium text-ink-muted mb-1">
-                Destek / takıldığı nokta bildirenler
+          <div className="space-y-4 text-sm">
+            {/* 2+ gündür rapor girmeyenler */}
+            <div className="space-y-2">
+              <div className="flex items-center gap-1.5 text-xs font-medium text-ink-muted">
+                <Clock className="w-3.5 h-3.5" />
+                <span>
+                  2+ gündür rapor girmeyenler ({overdueReportUsers.length})
+                </span>
+              </div>
+              {overdueReportUsers.length === 0 ? (
+                <p className="text-xs text-status-ok">
+                  Tüm aktif katılımcılar son 2 gün içinde rapor girdi.
+                </p>
+              ) : (
+                <div className="flex flex-wrap gap-1.5">
+                  {overdueReportUsers.slice(0, 12).map((u) => (
+                    <Link
+                      key={u.id}
+                      href={`/admin/participants/${u.id}`}
+                      className="inline-flex items-center gap-1.5 rounded-lg bg-canvas border border-line hover:border-ink/35 px-2.5 py-1 text-xs text-ink transition-colors"
+                    >
+                      <span className="font-medium">{u.name}</span>
+                      <span
+                        className={`font-mono text-[11px] ${
+                          u.daysSinceReport >= 4
+                            ? "text-status-alert font-semibold"
+                            : "text-ink-muted"
+                        }`}
+                      >
+                        {u.daysSinceReport}g
+                      </span>
+                    </Link>
+                  ))}
+                </div>
+              )}
+            </div>
+
+            {/* Eğitim takvimi süresi yaklaşan / aşılanlar */}
+            <div className="space-y-2 pt-3 border-t border-line/70">
+              <div className="flex items-center gap-1.5 text-xs font-medium text-ink-muted">
+                <CalendarClock className="w-3.5 h-3.5" />
+                <span>
+                  Eğitim süresi dolan veya yaklaşanlar ({deadlineAlertUsers.length})
+                </span>
+              </div>
+              {deadlineAlertUsers.length === 0 ? (
+                <p className="text-xs text-ink-muted">
+                  Süresi yaklaşan veya aşılan aktif eğitim yok.
+                </p>
+              ) : (
+                <ul className="space-y-1.5">
+                  {deadlineAlertUsers.slice(0, 8).map((item) => (
+                    <li key={`${item.id}-${item.trackTitle}`}>
+                      <Link
+                        href={`/admin/participants/${item.id}`}
+                        className="flex items-center justify-between gap-2 rounded-lg bg-canvas border border-line hover:border-ink/35 px-3 py-2 text-xs transition-colors"
+                      >
+                        <span className="min-w-0 truncate text-ink">
+                          <strong className="font-semibold">{item.name}</strong>{" "}
+                          <span className="text-ink-muted">
+                            — {item.trackTitle}
+                          </span>
+                        </span>
+                        <span
+                          className={`font-mono shrink-0 ${
+                            item.state === "OVERDUE"
+                              ? "text-status-alert font-semibold"
+                              : "text-status-wait font-medium"
+                          }`}
+                        >
+                          {item.state === "OVERDUE"
+                            ? `${item.overdueDays}g gecikti`
+                            : `${item.remainingDays}g kaldı`}
+                        </span>
+                      </Link>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </div>
+
+            {/* Destek / takıldığı nokta bildirenler */}
+            <div className="space-y-2 pt-3 border-t border-line/70">
+              <div className="flex items-center gap-1.5 text-xs font-medium text-ink-muted">
+                <AlertTriangle className="w-3.5 h-3.5" />
+                <span>Destek / takıldığı nokta bildirenler</span>
               </div>
               {summary.attentionSignals.withBlockers.length === 0 ? (
-                <p className="text-xs text-ink-muted">Bu hafta bildirilen engel yok.</p>
+                <p className="text-xs text-ink-muted">
+                  Bu hafta bildirilen engel yok.
+                </p>
               ) : (
                 <ul className="space-y-1.5">
                   {summary.attentionSignals.withBlockers.map((b, i) => (
                     <li
                       key={i}
-                      className="rounded-lg bg-brand-yellow/15 border border-brand-yellow/60 px-3 py-2 text-xs text-ink"
+                      className="rounded-lg bg-brand-primary/10 border border-brand-primary/40 px-3 py-2 text-xs text-ink"
                     >
-                      <span className="font-mono font-semibold">{b.participant}:</span>{" "}
+                      <span className="font-mono font-semibold">
+                        {b.participant}:
+                      </span>{" "}
                       {b.blocker}
                     </li>
                   ))}
@@ -183,31 +317,14 @@ export default async function AdminDashboardPage() {
               )}
             </div>
 
-            <div>
-              <div className="text-xs font-medium text-ink-muted mb-1">
-                Bu hafta henüz rapor girmeyenler ({summary.attentionSignals.noReportThisWeek.length})
-              </div>
-              {summary.attentionSignals.noReportThisWeek.length === 0 ? (
-                <p className="text-xs text-status-ok">Tüm aktif katılımcılar raporunu girdi.</p>
-              ) : (
-                <p className="font-mono text-xs text-ink">
-                  {summary.attentionSignals.noReportThisWeek.join(", ")}
-                </p>
-              )}
-            </div>
-
-            {githubSyncEnabled && (
-              <div>
-                <div className="text-xs font-medium text-ink-muted mb-1">
+            {githubSyncEnabled && summary.attentionSignals.quietTeams.length > 0 && (
+              <div className="space-y-1 pt-3 border-t border-line/70">
+                <div className="text-xs font-medium text-ink-muted">
                   Bu hafta GitHub hareketi görünmeyen takımlar
                 </div>
-                {summary.attentionSignals.quietTeams.length === 0 ? (
-                  <p className="text-xs text-ink-muted">Sessiz takım yok.</p>
-                ) : (
-                  <p className="text-xs text-ink">
-                    {summary.attentionSignals.quietTeams.join(", ")}
-                  </p>
-                )}
+                <p className="text-xs text-ink">
+                  {summary.attentionSignals.quietTeams.join(", ")}
+                </p>
               </div>
             )}
           </div>
@@ -230,7 +347,7 @@ export default async function AdminDashboardPage() {
             <p className="text-sm text-ink-muted">
               {githubSyncEnabled ? (
                 <>
-                  Henüz takım eklenmedi. Takımlar sayfasından 5 takımı ve{" "}
+                  Henüz takım eklenmedi. Takımlar sayfasından takımları ve{" "}
                   <code className="font-mono text-xs">happyhackingspace</code>{" "}
                   repolarını ekleyebilirsin.
                 </>

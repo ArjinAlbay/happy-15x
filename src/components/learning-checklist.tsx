@@ -4,7 +4,9 @@ import { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
+  AlertTriangle,
   BookOpen,
+  CalendarClock,
   Check,
   ChevronDown,
   ChevronRight,
@@ -13,12 +15,14 @@ import {
   ExternalLink,
   FilePlus2,
   GitBranch,
+  Lock,
 } from "lucide-react";
 import {
   badgeClassName,
   groupItemsByTitle,
   parseCurriculumTitle,
 } from "@/lib/curriculum-ui";
+import type { SerializedTrackSchedule } from "@/lib/schedule";
 
 interface TrackItemView {
   id: string;
@@ -33,6 +37,7 @@ interface TrackView {
   id: string;
   title: string;
   description: string | null;
+  schedule: SerializedTrackSchedule | null;
   items: TrackItemView[];
 }
 
@@ -52,11 +57,66 @@ function StatusRing({
   }
   if (completed > 0) {
     return (
-      <span className="w-4 h-4 rounded-full border-2 border-brand-yellow bg-brand-yellow/25 shrink-0" />
+      <span className="w-4 h-4 rounded-full border-2 border-brand-primary bg-brand-primary/25 shrink-0" />
     );
   }
   return (
     <span className="w-4 h-4 rounded-full border border-ink-muted/60 shrink-0" />
+  );
+}
+
+function TrackScheduleBadge({
+  schedule,
+}: {
+  schedule: SerializedTrackSchedule;
+}) {
+  if (schedule.state === "COMPLETED") {
+    return (
+      <span className="inline-flex items-center gap-1 text-[11px] font-medium px-2 py-0.5 rounded-full bg-status-ok/10 border border-status-ok/30 text-status-ok">
+        <Check className="w-3 h-3" />
+        <span>Tamamlandı ({schedule.completedAtLabel})</span>
+      </span>
+    );
+  }
+
+  if (schedule.state === "LOCKED") {
+    return (
+      <span className="inline-flex items-center gap-1 text-[11px] font-medium px-2 py-0.5 rounded-full bg-canvas border border-line text-ink-muted">
+        <Lock className="w-3 h-3" />
+        <span>Sırası bekleniyor · {schedule.durationLabel}</span>
+      </span>
+    );
+  }
+
+  if (schedule.state === "OVERDUE") {
+    return (
+      <span className="inline-flex items-center gap-1 text-[11px] font-semibold px-2 py-0.5 rounded-full bg-status-alert/15 border border-status-alert/35 text-status-alert">
+        <AlertTriangle className="w-3 h-3" />
+        <span>Süre {schedule.overdueDays} gün aşıldı</span>
+      </span>
+    );
+  }
+
+  if (schedule.state === "DUE_SOON") {
+    return (
+      <span className="inline-flex items-center gap-1 text-[11px] font-semibold px-2 py-0.5 rounded-full bg-brand-primary/20 border border-brand-primary/50 text-ink">
+        <CalendarClock className="w-3 h-3" />
+        <span>
+          Son {Math.max(0, schedule.remainingDays ?? 0)} gün · Bitiş{" "}
+          {schedule.deadlineAtLabel}
+        </span>
+      </span>
+    );
+  }
+
+  return (
+    <span className="inline-flex items-center gap-1 text-[11px] font-medium px-2 py-0.5 rounded-full bg-canvas border border-line text-ink">
+      <CalendarClock className="w-3 h-3 text-ink-muted" />
+      <span>
+        {Math.max(0, schedule.remainingDays ?? 0)} gün kaldı · Bitiş{" "}
+        {schedule.deadlineAtLabel}
+      </span>
+    </span>
   );
 }
 
@@ -74,6 +134,16 @@ export function LearningChecklist({ tracks }: { tracks: TrackView[] }) {
     return map;
   });
   const [busyId, setBusyId] = useState<string | null>(null);
+
+  const defaultOpenTrackIndex = Math.max(
+    0,
+    tracks.findIndex(
+      (t) =>
+        t.schedule?.state === "OVERDUE" ||
+        t.schedule?.state === "DUE_SOON" ||
+        t.schedule?.state === "ACTIVE",
+    ),
+  );
 
   async function toggleInProgress(
     itemId: string,
@@ -103,6 +173,63 @@ export function LearningChecklist({ tracks }: { tracks: TrackView[] }) {
 
   return (
     <div className="space-y-4">
+      {/* Sıralı Takvim Yol Haritası */}
+      {tracks.some((t) => t.schedule) && (
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+          {tracks.map((track, idx) => {
+            const s = track.schedule;
+            if (!s) return null;
+            const isLocked = s.state === "LOCKED";
+            const isOverdue = s.state === "OVERDUE";
+            const isCompleted = s.state === "COMPLETED";
+
+            return (
+              <div
+                key={track.id}
+                className={`rounded-xl border px-4 py-3 space-y-1.5 ${
+                  isOverdue
+                    ? "bg-status-alert/5 border-status-alert/40"
+                    : isCompleted
+                      ? "bg-status-ok/5 border-status-ok/30"
+                      : isLocked
+                        ? "bg-panel/60 border-line opacity-80"
+                        : "bg-panel border-brand-primary/50"
+                }`}
+              >
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-xs font-semibold text-ink truncate">
+                    {idx + 1}. {track.title}
+                  </span>
+                  <span className="text-[11px] font-mono text-ink-muted shrink-0">
+                    {s.durationLabel}
+                  </span>
+                </div>
+                <div className="text-xs text-ink-muted">
+                  {isCompleted ? (
+                    <span className="text-status-ok font-medium">
+                      Tamamlandı ({s.completedAtLabel})
+                    </span>
+                  ) : isLocked ? (
+                    <span>Önceki eğitim bitince süresi aktif olur</span>
+                  ) : isOverdue ? (
+                    <span className="text-status-alert font-semibold">
+                      Süre {s.overdueDays} gün aşıldı ({s.deadlineAtLabel})
+                    </span>
+                  ) : (
+                    <span>
+                      <strong className="text-ink">
+                        {Math.max(0, s.remainingDays ?? 0)} gün kaldı
+                      </strong>{" "}
+                      ({s.startedAtLabel} → {s.deadlineAtLabel})
+                    </span>
+                  )}
+                </div>
+              </div>
+            );
+          })}
+        </div>
+      )}
+
       <div className="rounded-xl bg-panel border border-line px-4 py-3 text-xs text-ink-muted flex flex-wrap items-center justify-between gap-2">
         <span>
           Bir konuyu <strong className="text-ink">Tamamlandı</strong> yapmak için daireye veya{" "}
@@ -124,14 +251,15 @@ export function LearningChecklist({ tracks }: { tracks: TrackView[] }) {
         ).length;
         const isPython = track.title.toLowerCase().includes("python");
         const isGit = track.title.toLowerCase().includes("git");
+        const schedule = track.schedule;
 
         return (
           <details
             key={track.id}
-            open={trackIdx === 0}
+            open={trackIdx === defaultOpenTrackIndex}
             className="group/track bg-panel border border-line rounded-xl overflow-hidden"
           >
-            <summary className="cursor-pointer list-none px-5 py-4 flex items-center justify-between gap-4 hover:bg-canvas/60 transition-colors select-none">
+            <summary className="cursor-pointer list-none px-5 py-4 flex flex-wrap items-center justify-between gap-3 hover:bg-canvas/60 transition-colors select-none">
               <div className="flex items-center gap-3 min-w-0">
                 <StatusRing completed={trackDone} total={track.items.length} />
                 {isGit ? (
@@ -148,13 +276,27 @@ export function LearningChecklist({ tracks }: { tracks: TrackView[] }) {
                 </div>
               </div>
 
-              <div className="flex items-center gap-3 shrink-0">
+              <div className="flex flex-wrap items-center gap-2.5 shrink-0">
+                {schedule && <TrackScheduleBadge schedule={schedule} />}
                 <span className="text-xs sm:text-sm text-ink-muted font-mono">
                   {trackDone} / {track.items.length} tamamlandı
                 </span>
                 <ChevronDown className="w-4 h-4 text-ink-muted transition-transform group-open/track:rotate-180" />
               </div>
             </summary>
+
+            {schedule?.state === "LOCKED" && (
+              <div className="px-5 py-3 bg-canvas/70 border-t border-line flex items-center gap-2.5 text-xs text-ink-muted">
+                <Lock className="w-3.5 h-3.5 shrink-0" />
+                <span>
+                  Bu eğitimin <strong className="text-ink">{schedule.durationLabel}</strong> süresi,{" "}
+                  <strong className="text-ink">
+                    {schedule.waitingForTrackTitle ?? "önceki eğitim"}
+                  </strong>{" "}
+                  tamamlandığında otomatik olarak başlar. İstersen içerikleri önceden inceleyebilirsin.
+                </span>
+              </div>
+            )}
 
             <div className="border-t border-line divide-y divide-line/60">
               {groups.length === 0 ? (
@@ -170,7 +312,7 @@ export function LearningChecklist({ tracks }: { tracks: TrackView[] }) {
                   return (
                     <details
                       key={grp.name}
-                      open={trackIdx === 0 && grpIdx === 0}
+                      open={trackIdx === defaultOpenTrackIndex && grpIdx === 0}
                       className="group/mod"
                     >
                       <summary className="cursor-pointer list-none px-5 py-3.5 flex items-center justify-between gap-4 hover:bg-canvas/50 transition-colors select-none">
@@ -215,8 +357,8 @@ export function LearningChecklist({ tracks }: { tracks: TrackView[] }) {
                                       status === "COMPLETED"
                                         ? "bg-status-ok border-status-ok text-white"
                                         : status === "IN_PROGRESS"
-                                          ? "bg-brand-yellow border-brand-yellow text-brand-ink"
-                                          : "border-ink-muted/60 hover:border-brand-yellow"
+                                          ? "bg-brand-primary border-brand-primary text-brand-ink"
+                                          : "border-ink-muted/60 hover:border-brand-primary"
                                     }`}
                                   >
                                     {status === "COMPLETED" && (
@@ -262,7 +404,7 @@ export function LearningChecklist({ tracks }: { tracks: TrackView[] }) {
                                         }
                                         className={`text-[11px] px-2 py-0.5 rounded border transition-colors ${
                                           status === "IN_PROGRESS"
-                                            ? "bg-brand-yellow border-ink/15 text-brand-ink font-medium"
+                                            ? "bg-brand-primary border-ink/15 text-brand-ink font-medium"
                                             : "opacity-0 group-hover/row:opacity-100 focus:opacity-100 border-line text-ink-muted hover:text-ink"
                                         }`}
                                       >
@@ -271,7 +413,7 @@ export function LearningChecklist({ tracks }: { tracks: TrackView[] }) {
 
                                       <Link
                                         href={reportHref}
-                                        className="opacity-0 group-hover/row:opacity-100 focus:opacity-100 inline-flex items-center gap-1 text-[11px] px-2 py-0.5 rounded border border-line bg-panel hover:border-brand-yellow text-ink font-medium transition-all"
+                                        className="opacity-0 group-hover/row:opacity-100 focus:opacity-100 inline-flex items-center gap-1 text-[11px] px-2 py-0.5 rounded border border-line bg-panel hover:border-brand-primary text-ink font-medium transition-all"
                                       >
                                         <FilePlus2 className="w-3 h-3" />
                                         Rapor Yaz

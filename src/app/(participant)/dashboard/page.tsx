@@ -1,17 +1,28 @@
 import Link from "next/link";
 import { ProgressStatus } from "@prisma/client";
 import {
+  AlertTriangle,
   BookOpen,
+  CalendarClock,
+  CheckCircle2,
+  Code2,
   ExternalLink,
   FileText,
   GitBranch,
+  Lock,
   Megaphone,
 } from "lucide-react";
 import { ProfileQuickForm } from "@/components/profile-quick-form";
+import { ReportNudgeMascot } from "@/components/report-nudge-mascot";
 import { getAppProfile } from "@/config/profile";
 import { requireUser } from "@/lib/auth";
 import { formatDateTR, formatWeekRangeTR, getWeekStart } from "@/lib/dates";
 import { prisma } from "@/lib/prisma";
+import {
+  computeReportNudgeStatus,
+  computeUserTrackTimeline,
+  safeLoadUserTrackSchedules,
+} from "@/lib/schedule";
 import { getUserDisplayName } from "@/lib/user-handle";
 
 export default async function ParticipantDashboardPage() {
@@ -30,6 +41,8 @@ export default async function ParticipantDashboardPage() {
   const [
     tracks,
     userProgress,
+    trackOverrides,
+    latestReport,
     thisWeekReports,
     recentReports8w,
     recentUserEvents8w,
@@ -43,7 +56,13 @@ export default async function ParticipantDashboardPage() {
     }),
     prisma.learningProgress.findMany({
       where: { userId: user.id, status: ProgressStatus.COMPLETED },
-      select: { itemId: true, completedAt: true },
+      select: { itemId: true, status: true, completedAt: true, updatedAt: true },
+    }),
+    safeLoadUserTrackSchedules(user.id),
+    prisma.report.findFirst({
+      where: { userId: user.id },
+      orderBy: { createdAt: "desc" },
+      select: { createdAt: true },
     }),
     prisma.report.findMany({
       where: {
@@ -81,7 +100,26 @@ export default async function ParticipantDashboardPage() {
       : Promise.resolve(null),
   ]);
 
-  const completedSet = new Set(userProgress.map((p) => p.itemId));
+  const timeline = computeUserTrackTimeline({
+    userCreatedAt: user.createdAt,
+    tracks,
+    progress: userProgress,
+    overrides: trackOverrides,
+  });
+
+  const nudge = computeReportNudgeStatus({
+    lastReportAt: latestReport?.createdAt ?? null,
+    userCreatedAt: user.createdAt,
+    timeline,
+  });
+
+  const activeTrack =
+    timeline.find(
+      (t) =>
+        t.state === "OVERDUE" ||
+        t.state === "DUE_SOON" ||
+        t.state === "ACTIVE",
+    ) ?? null;
 
   // Son 8 hafta kişisel aktivite ritmi (rekabetsiz, sadece kendi verisi)
   const rhythmWeeks = Array.from({ length: 8 }, (_, idx) => {
@@ -123,7 +161,7 @@ export default async function ParticipantDashboardPage() {
   return (
     <div className="space-y-8">
       {announcement && announcement.message.trim().length > 0 && (
-        <div className="rounded-xl bg-brand-yellow/15 border border-brand-yellow/60 px-4 py-3 flex flex-wrap items-center justify-between gap-3 text-sm text-ink">
+        <div className="rounded-xl bg-brand-primary/15 border border-brand-primary/50 px-4 py-3 flex flex-wrap items-center justify-between gap-3 text-sm text-ink">
           <div className="flex items-center gap-2.5 min-w-0">
             <Megaphone className="w-4 h-4 shrink-0 text-ink" />
             <span className="font-medium">{announcement.message}</span>
@@ -154,12 +192,15 @@ export default async function ParticipantDashboardPage() {
 
         <Link
           href="/reports"
-          className="inline-flex items-center gap-2 rounded-lg bg-brand-yellow hover:bg-brand-yellowHover text-brand-ink font-semibold text-sm px-4 py-2.5 border border-ink/15 transition-colors self-start sm:self-auto"
+          className="inline-flex items-center gap-2 rounded-lg bg-brand-primary hover:bg-brand-primaryHover text-brand-ink font-semibold text-sm px-4 py-2.5 border border-ink/15 transition-colors self-start sm:self-auto"
         >
           <FileText className="w-4 h-4" />
           Rapor Yaz
         </Link>
       </header>
+
+      {/* 2+ gündür rapor girilmediyse veya aktif süre aşıldıysa komik oyun karakteri */}
+      <ReportNudgeMascot nudge={nudge} variant="full" />
 
       <section className="grid grid-cols-1 md:grid-cols-3 gap-4">
         <div className="bg-panel border border-line rounded-xl p-5">
@@ -182,7 +223,9 @@ export default async function ParticipantDashboardPage() {
                 Henüz yazılmadı
               </div>
               <p className="text-xs text-ink-muted mt-1">
-                Bitirdiğin şeyleri dilediğin formatta ekleyebilirsin.
+                {nudge.daysSinceReport >= 2
+                  ? `${nudge.daysSinceReport} gündür rapor girilmedi.`
+                  : "Bitirdiğin şeyleri dilediğin formatta ekleyebilirsin."}
               </p>
             </>
           )}
@@ -190,34 +233,49 @@ export default async function ParticipantDashboardPage() {
 
         <div className="bg-panel border border-line rounded-xl p-5">
           <div className="flex items-center justify-between text-xs text-ink-muted mb-2">
-            <span>Eğitim ilerlemen</span>
-            <BookOpen className="w-4 h-4" />
+            <span>Aktif eğitim hedefi</span>
+            <CalendarClock className="w-4 h-4" />
           </div>
-          <div className="space-y-2.5 mt-1">
-            {tracks.map((track) => {
-              const total = track.items.length;
-              const done = track.items.filter((i) =>
-                completedSet.has(i.id),
-              ).length;
-              const pct = total > 0 ? Math.round((done / total) * 100) : 0;
-              return (
-                <div key={track.id} className="space-y-1">
-                  <div className="flex items-center justify-between text-xs">
-                    <span className="text-ink font-medium">{track.title}</span>
-                    <span className="font-mono text-ink-muted">
-                      {done} / {total} (%{pct})
-                    </span>
-                  </div>
-                  <div className="w-full h-1.5 rounded-full bg-canvas overflow-hidden">
-                    <div
-                      className="h-full bg-brand-yellow rounded-full"
-                      style={{ width: `${pct}%` }}
-                    />
-                  </div>
-                </div>
-              );
-            })}
-          </div>
+          {activeTrack ? (
+            <>
+              <div className="font-display text-lg font-bold text-ink truncate">
+                {activeTrack.title}
+              </div>
+              <p className="text-xs mt-1">
+                {activeTrack.state === "OVERDUE" ? (
+                  <span className="text-status-alert font-semibold">
+                    Süre {activeTrack.overdueDays} gün aşıldı (Hedef:{" "}
+                    {formatDateTR(activeTrack.deadlineAt)})
+                  </span>
+                ) : (
+                  <span className="text-ink-muted">
+                    <strong className="text-ink">
+                      {Math.max(0, activeTrack.remainingDays ?? 0)} gün kaldı
+                    </strong>{" "}
+                    — Bitiş: {formatDateTR(activeTrack.deadlineAt)}
+                  </span>
+                )}
+              </p>
+            </>
+          ) : timeline.length > 0 && timeline.every((t) => t.isCompleted) ? (
+            <>
+              <div className="font-display text-xl font-bold text-status-ok">
+                Tüm eğitimler tamamlandı
+              </div>
+              <p className="text-xs text-ink-muted mt-1">
+                Harika iş, tüm parkurları bitirdin!
+              </p>
+            </>
+          ) : (
+            <>
+              <div className="font-display text-lg font-semibold text-ink-muted">
+                Planlanıyor
+              </div>
+              <p className="text-xs text-ink-muted mt-1">
+                Eğitim adımların Eğitimlerim sayfasında görünür.
+              </p>
+            </>
+          )}
         </div>
 
         <div className="bg-panel border border-line rounded-xl p-5">
@@ -244,6 +302,136 @@ export default async function ParticipantDashboardPage() {
               </p>
             </>
           )}
+        </div>
+      </section>
+
+      {/* Sıralı Eğitim Takvimi & İlerleme */}
+      <section className="bg-panel border border-line rounded-xl p-5 space-y-4">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h2 className="font-display text-base font-semibold text-ink">
+              Eğitim Takvimim
+            </h2>
+            <p className="text-xs text-ink-muted mt-0.5">
+              Eğitim süreleri sırayla açılır: bir aşama tamamlandığında sıradaki eğitimin süresi başlar.
+            </p>
+          </div>
+          <Link
+            href="/learning"
+            className="text-xs font-medium text-ink underline underline-offset-4"
+          >
+            Eğitimlere git
+          </Link>
+        </div>
+
+        <div className="grid grid-cols-1 lg:grid-cols-3 gap-3.5">
+          {timeline.map((track, idx) => {
+            const isGit = track.trackType === "GIT_GITHUB";
+            const isPython = track.trackType === "PYTHON";
+            const isLocked = track.state === "LOCKED";
+            const isOverdue = track.state === "OVERDUE";
+            const isDueSoon = track.state === "DUE_SOON";
+            const isCompleted = track.state === "COMPLETED";
+
+            return (
+              <div
+                key={track.trackId}
+                className={`rounded-xl border p-4 flex flex-col justify-between gap-3 ${
+                  isOverdue
+                    ? "bg-status-alert/5 border-status-alert/40"
+                    : isDueSoon
+                      ? "bg-brand-primary/10 border-brand-primary/50"
+                      : isCompleted
+                        ? "bg-status-ok/5 border-status-ok/30"
+                        : isLocked
+                          ? "bg-canvas/70 border-line opacity-85"
+                          : "bg-canvas border-line"
+                }`}
+              >
+                <div className="space-y-2">
+                  <div className="flex items-start justify-between gap-2">
+                    <div className="flex items-center gap-2 min-w-0">
+                      <span className="w-6 h-6 rounded-md bg-panel border border-line text-xs font-mono font-semibold text-ink flex items-center justify-center shrink-0">
+                        {idx + 1}
+                      </span>
+                      {isGit ? (
+                        <GitBranch className="w-4 h-4 text-ink shrink-0" />
+                      ) : isPython ? (
+                        <Code2 className="w-4 h-4 text-ink shrink-0" />
+                      ) : (
+                        <BookOpen className="w-4 h-4 text-ink shrink-0" />
+                      )}
+                      <h3 className="font-display text-sm font-semibold text-ink truncate">
+                        {track.title}
+                      </h3>
+                    </div>
+
+                    <span className="text-[11px] font-mono px-2 py-0.5 rounded bg-panel border border-line text-ink-muted shrink-0">
+                      {track.durationLabel}
+                    </span>
+                  </div>
+
+                  {/* Status Line */}
+                  <div className="text-xs">
+                    {isCompleted ? (
+                      <span className="inline-flex items-center gap-1.5 text-status-ok font-medium">
+                        <CheckCircle2 className="w-3.5 h-3.5" />
+                        <span>
+                          Tamamlandı ({formatDateTR(track.completedAt)})
+                        </span>
+                      </span>
+                    ) : isLocked ? (
+                      <span className="inline-flex items-center gap-1.5 text-ink-muted">
+                        <Lock className="w-3.5 h-3.5 shrink-0" />
+                        <span>
+                          {track.waitingForTrackTitle
+                            ? `${track.waitingForTrackTitle} bitince süre başlar`
+                            : "Önceki eğitim bitince süre başlar"}
+                        </span>
+                      </span>
+                    ) : isOverdue ? (
+                      <span className="inline-flex items-center gap-1.5 text-status-alert font-semibold">
+                        <AlertTriangle className="w-3.5 h-3.5 shrink-0" />
+                        <span>
+                          Süre {track.overdueDays} gün aşıldı (Son:{" "}
+                          {formatDateTR(track.deadlineAt)})
+                        </span>
+                      </span>
+                    ) : (
+                      <span className="text-ink-muted">
+                        <strong className="text-ink">
+                          {Math.max(0, track.remainingDays ?? 0)} gün kaldı
+                        </strong>{" "}
+                        — {formatDateTR(track.startedAt)} →{" "}
+                        {formatDateTR(track.deadlineAt)}
+                      </span>
+                    )}
+                  </div>
+                </div>
+
+                <div className="space-y-1.5">
+                  <div className="flex items-center justify-between text-xs">
+                    <span className="text-ink-muted">İlerleme</span>
+                    <span className="font-mono text-ink">
+                      {track.doneItems} / {track.totalItems} (%{track.progressPct})
+                    </span>
+                  </div>
+                  <div className="w-full h-1.5 rounded-full bg-panel overflow-hidden">
+                    <div
+                      className={`h-full rounded-full ${
+                        isCompleted
+                          ? "bg-status-ok"
+                          : isOverdue
+                            ? "bg-status-alert"
+                            : "bg-brand-primary"
+                      }`}
+                      style={{ width: `${track.progressPct}%` }}
+                    />
+                  </div>
+                </div>
+              </div>
+            );
+          })}
         </div>
       </section>
 
@@ -284,7 +472,7 @@ export default async function ParticipantDashboardPage() {
                       w.score === 0
                         ? "bg-canvas border border-line"
                         : isCurrent
-                          ? "bg-brand-yellow"
+                          ? "bg-brand-primary"
                           : "bg-status-ok/75"
                     }`}
                     style={{ height: `${heightPct}%` }}

@@ -80,6 +80,7 @@ model User {
   githubEvents       GithubEvent[]
   meetingAttendances MeetingAttendance[]
   resources          Resource[]
+  trackSchedules     UserTrackSchedule[]
 
   @@index([teamId])
   @@index([role, status])
@@ -108,7 +109,8 @@ model LearningTrack {
   createdAt   DateTime  @default(now())
   updatedAt   DateTime  @updatedAt
 
-  items LearningItem[]
+  items     LearningItem[]
+  schedules UserTrackSchedule[]
 
   @@unique([type, title])
 }
@@ -253,4 +255,20 @@ model LoginAttempt {
   createdAt DateTime @default(now())
 
   @@index([key, createdAt])
+}
+
+model UserTrackSchedule {
+  id           String        @id @default(cuid())
+  userId       String
+  user         User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  trackId      String
+  track        LearningTrack @relation(fields: [trackId], references: [id], onDelete: Cascade)
+  durationDays Int?
+  startedAt    DateTime?
+  createdAt    DateTime      @default(now())
+  updatedAt    DateTime      @updatedAt
+
+  @@unique([userId, trackId])
+  @@index([userId])
+  @@index([trackId])
 }
