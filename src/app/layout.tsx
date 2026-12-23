@@ -9,6 +9,8 @@ export function generateMetadata(): Metadata {
     description: profile.brand.description,
     icons: {
       icon: profile.brand.favicon,
+      shortcut: profile.brand.favicon,
+      apple: profile.brand.logoIcon,
     },
     robots: {
       index: false,

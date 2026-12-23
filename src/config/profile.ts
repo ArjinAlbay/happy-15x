@@ -111,7 +111,7 @@ const GONDWANA_PROFILE: AppProfile = {
     logoWidth: 132,
     logoHeight: 26,
     logoAlt: "Gondwana",
-    favicon: "/gondwana/favicon.png",
+    favicon: "/gondwana/favicon.png?v=2",
     themeStorageKey: "gondwana-theme",
     viewModeCookie: "gondwana_view",
   },
