@@ -8,7 +8,27 @@ import { detectPossibleSecrets } from "@/lib/secrets-check";
 const patchReportSchema = z.object({
   title: z.string().trim().min(2).max(160).optional(),
   content: z.string().trim().min(5).max(20000).optional(),
-  links: z.array(z.string().trim().url()).max(20).optional(),
+  links: z
+    .array(
+      z
+        .string()
+        .trim()
+        .max(500)
+        .url("Linkler geçerli bir URL (https://...) olmalıdır.")
+        .refine(
+          (val) => {
+            try {
+              const proto = new URL(val).protocol;
+              return proto === "https:" || proto === "http:";
+            } catch {
+              return false;
+            }
+          },
+          "Linkler yalnızca https:// veya http:// ile başlamalıdır.",
+        ),
+    )
+    .max(20)
+    .optional(),
   blockers: z.string().trim().max(4000).nullable().optional(),
   // Yalnızca admin alanları
   adminNote: z.string().trim().max(4000).nullable().optional(),

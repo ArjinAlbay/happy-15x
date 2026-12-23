@@ -493,18 +493,20 @@ export function ReportComposer({
 
                       {report.links.length > 0 && (
                         <div className="flex flex-wrap gap-2 pt-1">
-                          {report.links.map((link, idx) => (
-                            <a
-                              key={idx}
-                              href={link}
-                              target="_blank"
-                              rel="noreferrer"
-                              className="inline-flex items-center gap-1 text-xs font-mono px-2.5 py-1 rounded-md bg-canvas border border-line text-ink hover:underline"
-                            >
-                              {link.replace(/^https?:\/\//, "").slice(0, 48)}
-                              <ExternalLink className="w-3 h-3" />
-                            </a>
-                          ))}
+                          {report.links
+                            .filter((link) => /^https?:\/\//i.test(link))
+                            .map((link, idx) => (
+                              <a
+                                key={idx}
+                                href={link}
+                                target="_blank"
+                                rel="noreferrer"
+                                className="inline-flex items-center gap-1 text-xs font-mono px-2.5 py-1 rounded-md bg-canvas border border-line text-ink hover:underline"
+                              >
+                                {link.replace(/^https?:\/\//, "").slice(0, 48)}
+                                <ExternalLink className="w-3 h-3" />
+                              </a>
+                            ))}
                         </div>
                       )}
 

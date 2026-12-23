@@ -16,7 +16,19 @@ const createReportSchema = z.object({
       z
         .string()
         .trim()
-        .url("Linkler geçerli bir URL (https://...) olmalıdır."),
+        .max(500)
+        .url("Linkler geçerli bir URL (https://...) olmalıdır.")
+        .refine(
+          (val) => {
+            try {
+              const proto = new URL(val).protocol;
+              return proto === "https:" || proto === "http:";
+            } catch {
+              return false;
+            }
+          },
+          "Linkler yalnızca https:// veya http:// ile başlamalıdır.",
+        ),
     )
     .max(20)
     .optional(),

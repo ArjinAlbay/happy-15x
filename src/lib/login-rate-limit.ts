@@ -25,7 +25,14 @@ export function extractClientIp(
   };
 
   const cfIp = read("cf-connecting-ip")?.trim();
-  if (cfIp) return cfIp;
+  const vercelIp = read("x-vercel-forwarded-for")?.split(",")[0]?.trim();
+  const cfRay = read("cf-ray")?.trim();
+
+  // Cloudflare arkasından gelen gerçek istemci IP'si (Vercel *.vercel.app uçları SSO ile kilitli)
+  if (cfIp && cfRay) return cfIp;
+
+  // Vercel kenarının istemci tarafından sahtelenemeyen gerçek bağlantı IP'si
+  if (vercelIp) return vercelIp;
 
   const forwarded = read("x-forwarded-for");
   if (forwarded) {
