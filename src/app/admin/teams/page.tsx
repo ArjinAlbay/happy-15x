@@ -1,31 +1,57 @@
+import { Role } from "@prisma/client";
 import { AdminTeamsClient } from "@/components/admin-teams";
 import { getAppProfile } from "@/config/profile";
 import { formatDateTimeTR } from "@/lib/dates";
 import { prisma } from "@/lib/prisma";
-import { getUserHandle } from "@/lib/user-handle";
+import {
+  getUserDisplayName,
+  getUserHandle,
+  getUserInitials,
+} from "@/lib/user-handle";
 
 export default async function AdminTeamsPage() {
   const profile = getAppProfile();
   const githubSync = profile.features.githubSync;
   const githubOrg = process.env.GITHUB_ORG ?? "happyhackingspace";
 
-  const teams = await prisma.team.findMany({
-    include: {
-      members: {
-        select: { id: true, username: true, githubUsername: true, name: true },
-        orderBy: [{ name: "asc" }, { username: "asc" }, { githubUsername: "asc" }],
+  const [teams, unassignedCount] = await Promise.all([
+    prisma.team.findMany({
+      include: {
+        members: {
+          select: {
+            id: true,
+            username: true,
+            githubUsername: true,
+            name: true,
+            avatarUrl: true,
+            status: true,
+            _count: { select: { reports: true } },
+          },
+          orderBy: [
+            { name: "asc" },
+            { username: "asc" },
+            { githubUsername: "asc" },
+          ],
+        },
+        ...(githubSync
+          ? {
+              githubEvents: {
+                orderBy: { occurredAt: "desc" as const },
+                take: 8,
+              },
+            }
+          : {}),
       },
-      ...(githubSync
-        ? {
-            githubEvents: {
-              orderBy: { occurredAt: "desc" as const },
-              take: 8,
-            },
-          }
-        : {}),
-    },
-    orderBy: { name: "asc" },
-  });
+      orderBy: { name: "asc" },
+    }),
+    prisma.user.count({
+      where: { role: Role.PARTICIPANT, teamId: null },
+    }),
+  ]);
+
+  const sortedTeams = [...teams].sort((a, b) =>
+    a.name.localeCompare(b.name, "tr", { numeric: true, sensitivity: "base" }),
+  );
 
   return (
     <div className="space-y-6">
@@ -36,9 +62,12 @@ export default async function AdminTeamsPage() {
         <p className="text-sm text-ink-muted mt-1">
           {githubSync ? (
             <>
-              Projeler <span className="font-mono text-xs text-ink">{githubOrg}</span>{" "}
-              organizasyonunda tutulur. Webhook URL:{" "}
-              <code className="font-mono text-xs text-ink">/api/webhooks/github</code>
+              Takımları, proje detaylarını ve üyeleri yönet. Projeler{" "}
+              <span className="font-mono text-xs text-ink">{githubOrg}</span>{" "}
+              organizasyonunda tutulur; webhook:{" "}
+              <code className="font-mono text-xs text-ink">
+                /api/webhooks/github
+              </code>
             </>
           ) : (
             profile.copy.teamsPageSubtitle
@@ -50,7 +79,8 @@ export default async function AdminTeamsPage() {
         githubSyncEnabled={githubSync}
         githubOrg={githubOrg}
         projectPlaceholder={profile.copy.projectPlaceholder}
-        teams={teams.map((t) => {
+        unassignedCount={unassignedCount}
+        teams={sortedTeams.map((t) => {
           const events =
             "githubEvents" in t && Array.isArray(t.githubEvents)
               ? t.githubEvents
@@ -65,8 +95,12 @@ export default async function AdminTeamsPage() {
             demoUrl: t.demoUrl,
             members: t.members.map((m) => ({
               id: m.id,
+              displayName: getUserDisplayName(m),
               handle: getUserHandle(m),
-              name: m.name,
+              initials: getUserInitials(m, 2),
+              avatarUrl: m.avatarUrl,
+              status: m.status,
+              reportsCount: m._count.reports,
             })),
             recentEvents: events.map((ev) => ({
               id: ev.id,

@@ -80,10 +80,17 @@ function renderInline(text: string): React.ReactNode[] {
 export function MarkdownView({
   content,
   className = "",
+  size = "sm",
 }: {
   content: string;
   className?: string;
+  size?: "sm" | "base";
 }) {
+  const bodyTextCls =
+    size === "base"
+      ? "text-[15px] text-ink leading-[1.72]"
+      : "text-sm text-ink leading-relaxed";
+  const wrapperWidthCls = size === "base" ? "max-w-[68ch] space-y-3" : "max-w-3xl space-y-2.5";
   const lines = content.replace(/\r\n/g, "\n").split("\n");
   const blocks: React.ReactNode[] = [];
   let i = 0;
@@ -167,7 +174,7 @@ export function MarkdownView({
       blocks.push(
         <ul
           key={blockKey++}
-          className="list-disc pl-5 space-y-1 text-sm text-ink leading-relaxed"
+          className={`list-disc pl-5 space-y-1.5 ${bodyTextCls}`}
         >
           {items.map((it, idx) => (
             <li key={idx}>{renderInline(it)}</li>
@@ -187,7 +194,7 @@ export function MarkdownView({
       blocks.push(
         <ol
           key={blockKey++}
-          className="list-decimal pl-5 space-y-1 text-sm text-ink leading-relaxed"
+          className={`list-decimal pl-5 space-y-1.5 ${bodyTextCls}`}
         >
           {items.map((it, idx) => (
             <li key={idx}>{renderInline(it)}</li>
@@ -212,7 +219,7 @@ export function MarkdownView({
       i++;
     }
     blocks.push(
-      <p key={blockKey++} className="text-sm text-ink leading-relaxed">
+      <p key={blockKey++} className={bodyTextCls}>
         {paraLines.map((pl, idx) => (
           <React.Fragment key={idx}>
             {idx > 0 && <br />}
@@ -223,5 +230,5 @@ export function MarkdownView({
     );
   }
 
-  return <div className={`space-y-2.5 max-w-3xl ${className}`}>{blocks}</div>;
+  return <div className={`${wrapperWidthCls} ${className}`}>{blocks}</div>;
 }

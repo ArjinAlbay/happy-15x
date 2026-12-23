@@ -122,9 +122,12 @@ export default async function AdminParticipantDetailPage(props: {
                   <span className="font-mono text-ink">@{handle}</span>
                 )}
                 {participant.team && (
-                  <span>
+                  <Link
+                    href="/admin/teams"
+                    className="hover:underline underline-offset-2 text-ink"
+                  >
                     {participant.team.name} ({participant.team.projectName})
-                  </span>
+                  </Link>
                 )}
                 <span>Son aktivite: {formatDateTR(participant.lastActiveAt)}</span>
               </div>
@@ -239,7 +242,7 @@ export default async function AdminParticipantDetailPage(props: {
                     {formatWeekRangeTR(r.weekStart)} — {formatDateTimeTR(r.createdAt)}
                   </span>
                 </div>
-                <MarkdownView content={r.content} />
+                <MarkdownView content={r.content} size="base" />
                 {r.blockers && (
                   <div className="rounded-lg bg-brand-yellow/15 border border-brand-yellow/50 px-3 py-2 text-xs text-ink">
                     <span className="font-semibold">Takıldığı yer:</span> {r.blockers}
