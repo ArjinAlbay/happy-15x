@@ -5,7 +5,14 @@ import type { Provider } from "next-auth/providers";
 import { Role, UserStatus } from "@prisma/client";
 import { redirect } from "next/navigation";
 import { getAppProfile } from "@/config/profile";
-import { verifyPassword } from "./password";
+import {
+  checkLoginRateLimit,
+  clearUserLoginAttempts,
+  extractClientIp,
+  recordFailedLoginAttempt,
+  sleepFailureDelay,
+} from "./login-rate-limit";
+import { DUMMY_PASSWORD_HASH, verifyPassword } from "./password";
 import { prisma } from "./prisma";
 
 function getEnvAdminUsernames(): Set<string> {
@@ -43,7 +50,7 @@ function buildProviders(): Provider[] {
           username: { label: "Kullanıcı Adı", type: "text" },
           password: { label: "Şifre", type: "password" },
         },
-        async authorize(credentials) {
+        async authorize(credentials, request) {
           const rawUsername =
             typeof credentials?.username === "string"
               ? credentials.username.trim().toLowerCase().replace(/^@/, "")
@@ -52,6 +59,13 @@ function buildProviders(): Provider[] {
             typeof credentials?.password === "string" ? credentials.password : "";
 
           if (!rawUsername || !rawPassword) {
+            return null;
+          }
+
+          const clientIp = extractClientIp(request?.headers);
+          const rateCheck = await checkLoginRateLimit(rawUsername, clientIp);
+          if (!rateCheck.allowed) {
+            await sleepFailureDelay();
             return null;
           }
 
@@ -64,21 +78,33 @@ function buildProviders(): Provider[] {
             },
           });
 
-          if (!user || !verifyPassword(rawPassword, user.passwordHash)) {
+          const validPassword = verifyPassword(
+            rawPassword,
+            user?.passwordHash ?? DUMMY_PASSWORD_HASH,
+          );
+
+          if (!user || !user.passwordHash || !validPassword) {
+            await recordFailedLoginAttempt(rawUsername, clientIp);
+            await sleepFailureDelay();
             return null;
           }
 
           if (user.status === UserStatus.PAUSED) {
+            await recordFailedLoginAttempt(rawUsername, clientIp);
+            await sleepFailureDelay();
             return null;
           }
 
-          await prisma.user.update({
-            where: { id: user.id },
-            data: {
-              status: UserStatus.ACTIVE,
-              lastActiveAt: new Date(),
-            },
-          });
+          await Promise.all([
+            clearUserLoginAttempts(rawUsername),
+            prisma.user.update({
+              where: { id: user.id },
+              data: {
+                status: UserStatus.ACTIVE,
+                lastActiveAt: new Date(),
+              },
+            }),
+          ]);
 
           return {
             id: user.id,

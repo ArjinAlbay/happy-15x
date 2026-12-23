@@ -246,3 +246,11 @@ model Resource {
   @@index([category, createdAt])
   @@index([userId])
 }
+
+model LoginAttempt {
+  id        String   @id @default(cuid())
+  key       String
+  createdAt DateTime @default(now())
+
+  @@index([key, createdAt])
+}

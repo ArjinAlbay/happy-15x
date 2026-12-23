@@ -3,6 +3,10 @@ import crypto from "crypto";
 const KEY_LEN = 64;
 const SCRYPT_OPTIONS = { N: 16384, r: 8, p: 1 } as const;
 
+// Kullanıcı bulunamadığında zamanlama farkıyla kullanıcı adı keşfini önlemek için sabit dummy hash
+export const DUMMY_PASSWORD_HASH =
+  "scrypt$00000000000000000000000000000000$00000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000";
+
 export function hashPassword(plain: string): string {
   const salt = crypto.randomBytes(16).toString("hex");
   const derived = crypto

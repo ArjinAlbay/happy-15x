@@ -10,6 +10,17 @@ export function generateMetadata(): Metadata {
     icons: {
       icon: profile.brand.favicon,
     },
+    robots: {
+      index: false,
+      follow: false,
+      nocache: true,
+      googleBot: {
+        index: false,
+        follow: false,
+        noimageindex: true,
+        "max-snippet": 0,
+      },
+    },
   };
 }
 

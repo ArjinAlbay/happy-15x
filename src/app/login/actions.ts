@@ -1,7 +1,12 @@
 "use server";
 
+import { headers } from "next/headers";
 import { AuthError } from "next-auth";
 import { signIn } from "@/lib/auth";
+import {
+  checkLoginRateLimit,
+  extractClientIp,
+} from "@/lib/login-rate-limit";
 
 export interface CredentialsLoginState {
   error: string | null;
@@ -16,6 +21,15 @@ export async function credentialsLoginAction(
 
   if (!username || !password) {
     return { error: "Kullanıcı adı ve şifre gereklidir." };
+  }
+
+  const reqHeaders = await headers();
+  const clientIp = extractClientIp(reqHeaders);
+  const rateCheck = await checkLoginRateLimit(username, clientIp);
+  if (!rateCheck.allowed) {
+    return {
+      error: `Çok fazla başarısız giriş denemesi yapıldı. Lütfen ${rateCheck.retryAfterMinutes} dakika sonra tekrar deneyin.`,
+    };
   }
 
   try {
