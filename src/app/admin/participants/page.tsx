@@ -1,16 +1,31 @@
 import { ProgressStatus } from "@prisma/client";
 import { AdminParticipantsClient } from "@/components/admin-participants";
+import { getAppProfile } from "@/config/profile";
 import { formatDateTR } from "@/lib/dates";
 import { prisma } from "@/lib/prisma";
+import { getUserHandle } from "@/lib/user-handle";
 
 export default async function AdminParticipantsPage() {
+  const profile = getAppProfile();
+  const githubSync = profile.features.githubSync;
+
   const [teams, users, totalLearningItems] = await Promise.all([
     prisma.team.findMany({
       select: { id: true, name: true },
       orderBy: { name: "asc" },
     }),
     prisma.user.findMany({
-      include: {
+      select: {
+        id: true,
+        username: true,
+        githubUsername: true,
+        name: true,
+        role: true,
+        status: true,
+        teamId: true,
+        personalRepoUrl: true,
+        statusNote: true,
+        lastActiveAt: true,
         progress: {
           where: { status: ProgressStatus.COMPLETED },
           select: { id: true },
@@ -19,7 +34,7 @@ export default async function AdminParticipantsPage() {
           select: { reports: true, githubEvents: true },
         },
       },
-      orderBy: [{ role: "asc" }, { githubUsername: "asc" }],
+      orderBy: [{ role: "asc" }, { username: "asc" }, { githubUsername: "asc" }],
     }),
     prisma.learningItem.count(),
   ]);
@@ -31,15 +46,18 @@ export default async function AdminParticipantsPage() {
           Katılımcılar
         </h1>
         <p className="text-sm text-ink-muted mt-1">
-          Eklediğin GitHub kullanıcı adları doğrudan GitHub ile giriş yapabilir. Takım lideri rolü olmadan her takım 3 kişiden oluşur.
+          {profile.copy.participantsSubtitle}
         </p>
       </header>
 
       <AdminParticipantsClient
+        authMode={profile.auth.credentialsEnabled ? "credentials" : "github"}
+        githubSyncEnabled={githubSync}
         teams={teams}
         totalLearningItems={totalLearningItems}
         users={users.map((u) => ({
           id: u.id,
+          handle: getUserHandle(u),
           githubUsername: u.githubUsername,
           name: u.name,
           role: u.role,

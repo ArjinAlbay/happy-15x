@@ -50,6 +50,7 @@ export async function PATCH(req: NextRequest) {
     select: {
       id: true,
       name: true,
+      username: true,
       githubUsername: true,
       personalRepoUrl: true,
       statusNote: true,

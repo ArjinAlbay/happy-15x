@@ -6,10 +6,10 @@ import { ExternalLink, Plus, Trash2 } from "lucide-react";
 
 type Category = "PYTHON" | "COMPUTER_SCIENCE" | "PROJECT" | "GENERAL";
 
-const CATEGORY_LABELS: Record<Category, string> = {
+const DEFAULT_CATEGORY_LABELS: Record<Category, string> = {
   PYTHON: "Python",
   COMPUTER_SCIENCE: "Computer Science",
-  PROJECT: "Spor Projeleri",
+  PROJECT: "Projeler",
   GENERAL: "Genel",
 };
 
@@ -26,9 +26,15 @@ interface ResourceView {
 
 export function ResourcesClient({
   resources,
+  projectCategoryLabel = "Projeler",
 }: {
   resources: ResourceView[];
+  projectCategoryLabel?: string;
 }) {
+  const CATEGORY_LABELS: Record<Category, string> = {
+    ...DEFAULT_CATEGORY_LABELS,
+    PROJECT: projectCategoryLabel,
+  };
   const router = useRouter();
   const [filter, setFilter] = useState<"ALL" | Category>("ALL");
   const [title, setTitle] = useState("");

@@ -17,9 +17,11 @@ const config: Config = {
           muted: "var(--ink-muted)",
         },
         brand: {
-          yellow: "var(--brand-yellow)",
-          yellowHover: "var(--brand-yellow-hover)",
-          ink: "var(--brand-yellow-ink)",
+          yellow: "rgb(var(--brand-accent-rgb) / <alpha-value>)",
+          yellowHover: "rgb(var(--brand-accent-hover-rgb) / <alpha-value>)",
+          primary: "rgb(var(--brand-accent-rgb) / <alpha-value>)",
+          primaryHover: "rgb(var(--brand-accent-hover-rgb) / <alpha-value>)",
+          ink: "var(--brand-accent-ink)",
         },
         line: "var(--border-line)",
         status: {

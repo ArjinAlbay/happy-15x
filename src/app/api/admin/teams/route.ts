@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
+import { getAppProfile } from "@/config/profile";
 import { requireApiAdmin } from "@/lib/api-auth";
 import { prisma } from "@/lib/prisma";
 
@@ -43,6 +44,7 @@ export async function GET() {
         select: {
           id: true,
           name: true,
+          username: true,
           githubUsername: true,
           avatarUrl: true,
           status: true,
@@ -71,20 +73,26 @@ export async function POST(req: NextRequest) {
     );
   }
 
+  const githubSync = getAppProfile().features.githubSync;
+
   try {
     const team = await prisma.team.create({
       data: {
         name: parsed.data.name,
         projectName: parsed.data.projectName,
         description: parsed.data.description || null,
-        githubRepo: parsed.data.githubRepo || null,
+        githubRepo: githubSync ? parsed.data.githubRepo || null : null,
         demoUrl: parsed.data.demoUrl || null,
       },
     });
     return NextResponse.json({ team }, { status: 201 });
   } catch {
     return NextResponse.json(
-      { error: "Bu takım adı veya GitHub reposu zaten kullanılıyor." },
+      {
+        error: githubSync
+          ? "Bu takım adı veya GitHub reposu zaten kullanılıyor."
+          : "Bu takım adı zaten kullanılıyor.",
+      },
       { status: 409 },
     );
   }

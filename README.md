@@ -57,3 +57,20 @@ curl -H "Authorization: Bearer $ADMIN_API_KEY" http://localhost:3000/api/admin/s
 2. GitHub App / OAuth Callback URL: `https://happy15x.happyhacking.space/api/auth/callback/github`
 3. GitHub Webhook URL: `https://happy15x.happyhacking.space/api/webhooks/github`
 
+## Çoklu Profil: Gondwana Deploy (`gondwana.vercel.app`)
+
+Aynı repo ikinci bir Vercel projesi olarak bağlanıp `APP_PROFILE=gondwana` ile tamamen izole marka, renk paleti, modül seti ve kullanıcı adı/şifre girişiyle çalıştırılabilir:
+
+1. Vercel'de aynı repoyu ikinci proje (`gondwana`) olarak ekleyin ve ayrı bir PostgreSQL/Supabase veritabanı bağlayın:
+   - `APP_PROFILE=gondwana`
+   - `DATABASE_URL` ve `DIRECT_URL` (Gondwana'ya özel ayrı DB)
+   - `AUTH_SECRET` (yeni `openssl rand -base64 32`)
+   - `AUTH_URL=https://gondwana.vercel.app`
+   - (GitHub OAuth değişkenlerine gerek yoktur.)
+2. Gondwana veritabanına şemayı uygulayın ve ilk yönetici hesabını oluşturun:
+   ```bash
+   DATABASE_URL="..." DIRECT_URL="..." pnpm db:push
+   DATABASE_URL="..." DIRECT_URL="..." ADMIN_USERNAME="..." ADMIN_PASSWORD="..." pnpm admin:create
+   ```
+3. Sonraki tüm kullanıcıları `/admin/participants` üzerinden kullanıcı adı ve şifre (otomatik veya elle) ile oluşturabilirsiniz.
+

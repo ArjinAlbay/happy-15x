@@ -33,12 +33,14 @@ export function ReportComposer({
   learningOptions,
   recentGithubHints,
   initialReports,
+  linkPlaceholder = "https://...",
 }: {
   currentWeekLabel: string;
   initialSelectedItemId?: string;
   learningOptions: LearningOption[];
   recentGithubHints: Array<{ title: string; url: string; eventType: string }>;
   initialReports: ReportItem[];
+  linkPlaceholder?: string;
 }) {
   const router = useRouter();
   const preselectedOption = initialSelectedItemId
@@ -319,7 +321,7 @@ export function ReportComposer({
               rows={3}
               value={linksText}
               onChange={(e) => setLinksText(e.target.value)}
-              placeholder="https://github.com/..."
+              placeholder={linkPlaceholder}
               className="mt-1.5 w-full rounded-lg border border-line bg-canvas px-3 py-2 text-xs font-mono text-ink placeholder:text-ink-muted/70"
             />
           </label>

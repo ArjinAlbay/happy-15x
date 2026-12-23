@@ -6,9 +6,11 @@ import { useRouter } from "next/navigation";
 export function ProfileQuickForm({
   initialPersonalRepoUrl,
   initialStatusNote,
+  githubSyncEnabled = true,
 }: {
   initialPersonalRepoUrl: string | null;
   initialStatusNote: string | null;
+  githubSyncEnabled?: boolean;
 }) {
   const router = useRouter();
   const [personalRepoUrl, setPersonalRepoUrl] = useState(
@@ -26,10 +28,13 @@ export function ProfileQuickForm({
     setError(null);
 
     try {
+      const payload = githubSyncEnabled
+        ? { personalRepoUrl, statusNote }
+        : { statusNote };
       const res = await fetch("/api/profile", {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ personalRepoUrl, statusNote }),
+        body: JSON.stringify(payload),
       });
       const data = await res.json();
       if (!res.ok) {
@@ -52,26 +57,34 @@ export function ProfileQuickForm({
     >
       <div>
         <h2 className="font-display text-base font-semibold text-ink">
-          Kişisel GitHub & Durum Notu
+          {githubSyncEnabled ? "Kişisel GitHub & Durum Notu" : "Müsaitlik & Durum Notu"}
         </h2>
         <p className="text-xs text-ink-muted mt-0.5">
-          Kendi çalışma reponu veya sınav/izin gibi kısa bir müsaitlik notunu paylaşabilirsin.
+          {githubSyncEnabled
+            ? "Kendi çalışma reponu veya sınav/izin gibi kısa bir müsaitlik notunu paylaşabilirsin."
+            : "Sınav, izin veya yoğunluk gibi kısa bir müsaitlik notunu paylaşabilirsin."}
         </p>
       </div>
 
-      <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-        <label className="block">
-          <span className="text-xs font-medium text-ink">
-            Kişisel GitHub Repo URL (opsiyonel)
-          </span>
-          <input
-            type="url"
-            value={personalRepoUrl}
-            onChange={(e) => setPersonalRepoUrl(e.target.value)}
-            placeholder="https://github.com/kullanici/python-calismalarim"
-            className="mt-1.5 w-full rounded-lg border border-line bg-canvas px-3 py-2 text-sm text-ink placeholder:text-ink-muted/70"
-          />
-        </label>
+      <div
+        className={`grid grid-cols-1 gap-4 ${
+          githubSyncEnabled ? "md:grid-cols-2" : ""
+        }`}
+      >
+        {githubSyncEnabled && (
+          <label className="block">
+            <span className="text-xs font-medium text-ink">
+              Kişisel GitHub Repo URL (opsiyonel)
+            </span>
+            <input
+              type="url"
+              value={personalRepoUrl}
+              onChange={(e) => setPersonalRepoUrl(e.target.value)}
+              placeholder="https://github.com/kullanici/python-calismalarim"
+              className="mt-1.5 w-full rounded-lg border border-line bg-canvas px-3 py-2 text-sm text-ink placeholder:text-ink-muted/70"
+            />
+          </label>
+        )}
 
         <label className="block">
           <span className="text-xs font-medium text-ink">

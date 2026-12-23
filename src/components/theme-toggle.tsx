@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import { Moon, Sun } from "lucide-react";
 
-export function ThemeToggle() {
+export function ThemeToggle({ storageKey }: { storageKey?: string }) {
   const [dark, setDark] = useState(false);
   const [mounted, setMounted] = useState(false);
 
@@ -17,7 +17,10 @@ export function ThemeToggle() {
     setDark(next);
     document.documentElement.classList.toggle("dark", next);
     try {
-      localStorage.setItem("happy15x-theme", next ? "dark" : "light");
+      const brand = document.documentElement.getAttribute("data-brand");
+      const key =
+        storageKey ?? (brand === "gondwana" ? "gondwana-theme" : "happy15x-theme");
+      localStorage.setItem(key, next ? "dark" : "light");
     } catch {
       // ignore storage restrictions
     }

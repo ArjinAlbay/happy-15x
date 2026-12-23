@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
+import { getAppProfile } from "@/config/profile";
 import { requireApiAdmin } from "@/lib/api-auth";
 import { prisma } from "@/lib/prisma";
 
@@ -12,6 +13,9 @@ const createMeetingSchema = z.object({
 });
 
 export async function GET() {
+  if (!getAppProfile().features.meetings) {
+    return NextResponse.json({ error: "Bu modül aktif değil." }, { status: 404 });
+  }
   const { error } = await requireApiAdmin();
   if (error) return error;
 
@@ -29,6 +33,9 @@ export async function GET() {
 }
 
 export async function POST(req: NextRequest) {
+  if (!getAppProfile().features.meetings) {
+    return NextResponse.json({ error: "Bu modül aktif değil." }, { status: 404 });
+  }
   const { error } = await requireApiAdmin();
   if (error) return error;
 

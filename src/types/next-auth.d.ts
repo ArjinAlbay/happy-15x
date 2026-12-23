@@ -9,7 +9,8 @@ declare module "next-auth" {
       email?: string | null;
       image?: string | null;
       role: Role;
-      githubUsername: string;
+      username?: string | null;
+      githubUsername?: string | null;
     };
   }
 }

@@ -44,6 +44,7 @@ export async function GET(req: NextRequest) {
         select: {
           id: true,
           name: true,
+          username: true,
           githubUsername: true,
           avatarUrl: true,
           team: { select: { id: true, name: true } },

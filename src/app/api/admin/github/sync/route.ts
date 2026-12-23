@@ -1,9 +1,13 @@
 import { NextRequest, NextResponse } from "next/server";
+import { getAppProfile } from "@/config/profile";
 import { requireAdminOrApiKey } from "@/lib/api-auth";
 import { syncTeamGithubRepo } from "@/lib/github";
 import { prisma } from "@/lib/prisma";
 
 export async function POST(req: NextRequest) {
+  if (!getAppProfile().features.githubSync) {
+    return NextResponse.json({ error: "Bu modül aktif değil." }, { status: 404 });
+  }
   const { error } = await requireAdminOrApiKey(req);
   if (error) return error;
 

@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
+import { getAppProfile } from "@/config/profile";
 import { requireApiAdmin } from "@/lib/api-auth";
 import { prisma } from "@/lib/prisma";
 
@@ -54,6 +55,8 @@ export async function PATCH(
     return NextResponse.json({ error: "Geçersiz takım verisi." }, { status: 400 });
   }
 
+  const githubSync = getAppProfile().features.githubSync;
+
   try {
     const team = await prisma.team.update({
       where: { id },
@@ -65,7 +68,7 @@ export async function PATCH(
         ...(parsed.data.description !== undefined
           ? { description: parsed.data.description || null }
           : {}),
-        ...(parsed.data.githubRepo !== undefined
+        ...(githubSync && parsed.data.githubRepo !== undefined
           ? { githubRepo: parsed.data.githubRepo }
           : {}),
         ...(parsed.data.demoUrl !== undefined
@@ -76,7 +79,11 @@ export async function PATCH(
     return NextResponse.json({ team });
   } catch {
     return NextResponse.json(
-      { error: "Takım güncellenemedi. Ad veya repo başka takımda kullanılıyor olabilir." },
+      {
+        error: githubSync
+          ? "Takım güncellenemedi. Ad veya repo başka takımda kullanılıyor olabilir."
+          : "Takım güncellenemedi. Bu takım adı başka takımda kullanılıyor olabilir.",
+      },
       { status: 409 },
     );
   }

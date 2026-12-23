@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { Role } from "@prisma/client";
+import { getAppProfile } from "@/config/profile";
 import { getApiUser } from "@/lib/api-auth";
 
 export async function GET(req: NextRequest) {
@@ -19,9 +20,10 @@ export async function GET(req: NextRequest) {
       ? "participant"
       : "admin";
 
+  const profile = getAppProfile();
   const targetPath = mode === "participant" ? "/dashboard" : "/admin";
   const res = NextResponse.redirect(new URL(targetPath, baseUrl));
-  res.cookies.set("happy15x_view", mode, {
+  res.cookies.set(profile.brand.viewModeCookie, mode, {
     httpOnly: true,
     sameSite: "lax",
     path: "/",

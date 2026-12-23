@@ -1,14 +1,21 @@
+import { notFound } from "next/navigation";
 import { Role } from "@prisma/client";
 import { AdminMeetingsClient } from "@/components/admin-meetings";
+import { getAppProfile } from "@/config/profile";
 import { formatDateTimeTR } from "@/lib/dates";
 import { prisma } from "@/lib/prisma";
+import { getUserHandle } from "@/lib/user-handle";
 
 export default async function AdminMeetingsPage() {
+  if (!getAppProfile().features.meetings) {
+    notFound();
+  }
+
   const [participants, meetings] = await Promise.all([
     prisma.user.findMany({
       where: { role: Role.PARTICIPANT },
-      select: { id: true, name: true, githubUsername: true },
-      orderBy: { githubUsername: "asc" },
+      select: { id: true, name: true, username: true, githubUsername: true },
+      orderBy: [{ name: "asc" }, { githubUsername: "asc" }],
     }),
     prisma.meeting.findMany({
       include: {
@@ -31,7 +38,11 @@ export default async function AdminMeetingsPage() {
       </header>
 
       <AdminMeetingsClient
-        participants={participants}
+        participants={participants.map((p) => ({
+          id: p.id,
+          name: p.name,
+          githubUsername: getUserHandle(p),
+        }))}
         meetings={meetings.map((m) => {
           const attendanceByUser: Record<
             string,

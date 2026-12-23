@@ -1,7 +1,9 @@
 import { NextRequest, NextResponse } from "next/server";
 import { Role, UserStatus } from "@prisma/client";
 import { z } from "zod";
+import { getAppProfile } from "@/config/profile";
 import { requireApiAdmin } from "@/lib/api-auth";
+import { generateSecurePassword, hashPassword } from "@/lib/password";
 import { prisma } from "@/lib/prisma";
 
 const patchParticipantSchema = z.object({
@@ -10,7 +12,33 @@ const patchParticipantSchema = z.object({
   role: z.enum(["ADMIN", "PARTICIPANT"]).optional(),
   status: z.enum(["INVITED", "ACTIVE", "PAUSED"]).optional(),
   adminNote: z.string().trim().max(5000).nullable().optional(),
+  password: z
+    .string()
+    .min(8, "Yeni şifre en az 8 karakter olmalıdır.")
+    .max(128)
+    .optional(),
+  resetPassword: z.boolean().optional(),
 });
+
+const safeUserSelect = {
+  id: true,
+  githubId: true,
+  githubUsername: true,
+  username: true,
+  name: true,
+  email: true,
+  avatarUrl: true,
+  role: true,
+  status: true,
+  teamId: true,
+  team: true,
+  personalRepoUrl: true,
+  statusNote: true,
+  adminNote: true,
+  lastActiveAt: true,
+  createdAt: true,
+  updatedAt: true,
+} as const;
 
 export async function PATCH(
   req: NextRequest,
@@ -23,7 +51,22 @@ export async function PATCH(
   const body = await req.json().catch(() => null);
   const parsed = patchParticipantSchema.safeParse(body);
   if (!parsed.success) {
-    return NextResponse.json({ error: "Geçersiz güncelleme verisi." }, { status: 400 });
+    return NextResponse.json(
+      { error: parsed.error.issues[0]?.message ?? "Geçersiz güncelleme verisi." },
+      { status: 400 },
+    );
+  }
+
+  const profile = getAppProfile();
+  let newPlainPassword: string | undefined;
+  let passwordHash: string | undefined;
+
+  if (
+    profile.auth.credentialsEnabled &&
+    (parsed.data.password || parsed.data.resetPassword)
+  ) {
+    newPlainPassword = parsed.data.password || generateSecurePassword(12);
+    passwordHash = hashPassword(newPlainPassword);
   }
 
   const updated = await prisma.user.update({
@@ -38,11 +81,15 @@ export async function PATCH(
       ...(parsed.data.adminNote !== undefined
         ? { adminNote: parsed.data.adminNote || null }
         : {}),
+      ...(passwordHash ? { passwordHash } : {}),
     },
-    include: { team: true },
+    select: safeUserSelect,
   });
 
-  return NextResponse.json({ user: updated });
+  return NextResponse.json({
+    user: updated,
+    ...(newPlainPassword ? { generatedPassword: newPlainPassword } : {}),
+  });
 }
 
 export async function DELETE(

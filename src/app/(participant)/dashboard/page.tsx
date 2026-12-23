@@ -8,12 +8,17 @@ import {
   Megaphone,
 } from "lucide-react";
 import { ProfileQuickForm } from "@/components/profile-quick-form";
+import { getAppProfile } from "@/config/profile";
 import { requireUser } from "@/lib/auth";
 import { formatDateTR, formatWeekRangeTR, getWeekStart } from "@/lib/dates";
 import { prisma } from "@/lib/prisma";
+import { getUserDisplayName } from "@/lib/user-handle";
 
 export default async function ParticipantDashboardPage() {
   const user = await requireUser();
+  const profile = getAppProfile();
+  const { githubSync, meetings } = profile.features;
+
   const weekStart = getWeekStart();
   const weekEnd = new Date(weekStart);
   weekEnd.setUTCDate(weekEnd.getUTCDate() + 7);
@@ -51,11 +56,13 @@ export default async function ParticipantDashboardPage() {
       where: { userId: user.id, weekStart: { gte: eightWeeksAgo } },
       select: { weekStart: true },
     }),
-    prisma.githubEvent.findMany({
-      where: { userId: user.id, occurredAt: { gte: eightWeeksAgo } },
-      select: { occurredAt: true },
-    }),
-    user.teamId
+    githubSync
+      ? prisma.githubEvent.findMany({
+          where: { userId: user.id, occurredAt: { gte: eightWeeksAgo } },
+          select: { occurredAt: true },
+        })
+      : Promise.resolve([]),
+    githubSync && user.teamId
       ? prisma.githubEvent.findMany({
           where: { teamId: user.teamId },
           orderBy: { occurredAt: "desc" },
@@ -66,10 +73,12 @@ export default async function ParticipantDashboardPage() {
       where: { active: true },
       orderBy: { updatedAt: "desc" },
     }),
-    prisma.meeting.findFirst({
-      orderBy: { occurredAt: "desc" },
-      select: { id: true, title: true, occurredAt: true, decisions: true },
-    }),
+    meetings
+      ? prisma.meeting.findFirst({
+          orderBy: { occurredAt: "desc" },
+          select: { id: true, title: true, occurredAt: true, decisions: true },
+        })
+      : Promise.resolve(null),
   ]);
 
   const completedSet = new Set(userProgress.map((p) => p.itemId));
@@ -87,9 +96,11 @@ export default async function ParticipantDashboardPage() {
     const completedCount = userProgress.filter(
       (p) => p.completedAt && p.completedAt >= start && p.completedAt < end,
     ).length;
-    const ghCount = recentUserEvents8w.filter(
-      (e) => e.occurredAt >= start && e.occurredAt < end,
-    ).length;
+    const ghCount = githubSync
+      ? recentUserEvents8w.filter(
+          (e) => e.occurredAt >= start && e.occurredAt < end,
+        ).length
+      : 0;
 
     const score = reportsCount * 2 + completedCount + ghCount;
     return {
@@ -112,7 +123,7 @@ export default async function ParticipantDashboardPage() {
   return (
     <div className="space-y-8">
       {announcement && announcement.message.trim().length > 0 && (
-        <div className="rounded-xl bg-brand-yellow/20 border border-brand-yellow/70 px-4 py-3 flex flex-wrap items-center justify-between gap-3 text-sm text-ink">
+        <div className="rounded-xl bg-brand-yellow/15 border border-brand-yellow/60 px-4 py-3 flex flex-wrap items-center justify-between gap-3 text-sm text-ink">
           <div className="flex items-center gap-2.5 min-w-0">
             <Megaphone className="w-4 h-4 shrink-0 text-ink" />
             <span className="font-medium">{announcement.message}</span>
@@ -134,7 +145,7 @@ export default async function ParticipantDashboardPage() {
       <header className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 pb-6 border-b border-line">
         <div>
           <h1 className="font-display text-2xl sm:text-3xl font-bold tracking-tight text-ink">
-            Merhaba, {user.name ?? user.githubUsername}
+            Merhaba, {getUserDisplayName(user)}
           </h1>
           <p className="text-sm text-ink-muted mt-1">
             Bu hafta ({formatWeekRangeTR(weekStart)}) bitirdiğin çalışmaları kısa bir raporla paylaşabilirsin.
@@ -243,7 +254,9 @@ export default async function ParticipantDashboardPage() {
               Kişisel Ritim (Son 8 Hafta)
             </h2>
             <p className="text-xs text-ink-muted mt-0.5">
-              Yalnızca senin gördüğün haftalık devamlılık görünümü — rapor, tamamlanan konu ve GitHub hareketlerin.
+              {githubSync
+                ? "Yalnızca senin gördüğün haftalık devamlılık görünümü — rapor, tamamlanan konu ve GitHub hareketlerin."
+                : "Yalnızca senin gördüğün haftalık devamlılık görünümü — raporların ve tamamladığın konular."}
             </p>
           </div>
         </div>
@@ -255,11 +268,14 @@ export default async function ParticipantDashboardPage() {
                 ? 8
                 : Math.max(20, Math.round((w.score / maxScore) * 100));
             const isCurrent = idx === rhythmWeeks.length - 1;
+            const tooltip = githubSync
+              ? `${w.label}: ${w.reportsCount} rapor, ${w.completedCount} konu, ${w.ghCount} GitHub`
+              : `${w.label}: ${w.reportsCount} rapor, ${w.completedCount} konu`;
 
             return (
               <div
                 key={w.key}
-                title={`${w.label}: ${w.reportsCount} rapor, ${w.completedCount} konu, ${w.ghCount} GitHub`}
+                title={tooltip}
                 className="flex flex-col items-center gap-1.5 h-full justify-end"
               >
                 <div className="w-full flex-1 flex items-end">
@@ -283,7 +299,7 @@ export default async function ParticipantDashboardPage() {
         </div>
       </section>
 
-      {latestMeeting && latestMeeting.decisions && (
+      {meetings && latestMeeting && latestMeeting.decisions && (
         <section className="bg-panel border border-line rounded-xl p-5 space-y-2">
           <div className="flex items-center justify-between gap-2">
             <h2 className="font-display text-sm font-semibold text-ink">
@@ -299,7 +315,7 @@ export default async function ParticipantDashboardPage() {
         </section>
       )}
 
-      {user.team && (
+      {githubSync && user.team && (
         <section className="bg-panel border border-line rounded-xl p-5">
           <div className="flex items-center justify-between mb-4">
             <div>
@@ -358,6 +374,7 @@ export default async function ParticipantDashboardPage() {
       <ProfileQuickForm
         initialPersonalRepoUrl={user.personalRepoUrl}
         initialStatusNote={user.statusNote}
+        githubSyncEnabled={githubSync}
       />
     </div>
   );

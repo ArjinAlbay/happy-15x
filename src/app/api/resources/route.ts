@@ -25,7 +25,7 @@ export async function GET() {
   const resources = await prisma.resource.findMany({
     include: {
       user: {
-        select: { id: true, name: true, githubUsername: true },
+        select: { id: true, name: true, username: true, githubUsername: true },
       },
     },
     orderBy: { createdAt: "desc" },

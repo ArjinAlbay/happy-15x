@@ -1,7 +1,11 @@
 import NextAuth from "next-auth";
+import Credentials from "next-auth/providers/credentials";
 import GitHub from "next-auth/providers/github";
+import type { Provider } from "next-auth/providers";
 import { Role, UserStatus } from "@prisma/client";
 import { redirect } from "next/navigation";
+import { getAppProfile } from "@/config/profile";
+import { verifyPassword } from "./password";
 import { prisma } from "./prisma";
 
 function getEnvAdminUsernames(): Set<string> {
@@ -13,6 +17,83 @@ function getEnvAdminUsernames(): Set<string> {
   );
 }
 
+function buildProviders(): Provider[] {
+  const appProfile = getAppProfile();
+  const providers: Provider[] = [];
+
+  if (appProfile.auth.githubEnabled) {
+    providers.push(
+      GitHub({
+        clientId: process.env.AUTH_GITHUB_ID ?? "",
+        clientSecret: process.env.AUTH_GITHUB_SECRET ?? "",
+        authorization: {
+          params: {
+            scope: "read:user user:email",
+          },
+        },
+      }),
+    );
+  }
+
+  if (appProfile.auth.credentialsEnabled) {
+    providers.push(
+      Credentials({
+        name: "Kullanıcı Adı ve Şifre",
+        credentials: {
+          username: { label: "Kullanıcı Adı", type: "text" },
+          password: { label: "Şifre", type: "password" },
+        },
+        async authorize(credentials) {
+          const rawUsername =
+            typeof credentials?.username === "string"
+              ? credentials.username.trim().toLowerCase().replace(/^@/, "")
+              : "";
+          const rawPassword =
+            typeof credentials?.password === "string" ? credentials.password : "";
+
+          if (!rawUsername || !rawPassword) {
+            return null;
+          }
+
+          const user = await prisma.user.findFirst({
+            where: {
+              OR: [
+                { username: rawUsername },
+                { email: { equals: rawUsername, mode: "insensitive" } },
+              ],
+            },
+          });
+
+          if (!user || !verifyPassword(rawPassword, user.passwordHash)) {
+            return null;
+          }
+
+          if (user.status === UserStatus.PAUSED) {
+            return null;
+          }
+
+          await prisma.user.update({
+            where: { id: user.id },
+            data: {
+              status: UserStatus.ACTIVE,
+              lastActiveAt: new Date(),
+            },
+          });
+
+          return {
+            id: user.id,
+            name: user.name ?? user.username ?? "Kullanıcı",
+            email: user.email,
+            image: user.avatarUrl,
+          };
+        },
+      }),
+    );
+  }
+
+  return providers;
+}
+
 export const { handlers, auth, signIn, signOut } = NextAuth({
   trustHost: true,
   session: {
@@ -22,21 +103,27 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
     signIn: "/login",
     error: "/login",
   },
-  providers: [
-    GitHub({
-      clientId: process.env.AUTH_GITHUB_ID ?? "",
-      clientSecret: process.env.AUTH_GITHUB_SECRET ?? "",
-      authorization: {
-        params: {
-          scope: "read:user user:email",
-        },
-      },
-    }),
-  ],
+  providers: buildProviders(),
   callbacks: {
-    async signIn({ profile }) {
+    async signIn({ account, profile }) {
+      const appProfile = getAppProfile();
+
+      if (account?.provider === "credentials") {
+        return appProfile.auth.credentialsEnabled;
+      }
+
+      if (account?.provider !== "github" || !appProfile.auth.githubEnabled) {
+        return false;
+      }
+
       const ghProfile = profile as
-        | { id?: number | string; login?: string; name?: string; email?: string; avatar_url?: string }
+        | {
+            id?: number | string;
+            login?: string;
+            name?: string;
+            email?: string;
+            avatar_url?: string;
+          }
         | undefined;
 
       const githubId = ghProfile?.id ? String(ghProfile.id) : null;
@@ -103,25 +190,59 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
       return true;
     },
 
-    async jwt({ token, profile }) {
+    async jwt({ token, user, profile, account }) {
       const ghProfile = profile as { id?: number | string; login?: string } | undefined;
 
-      if (ghProfile?.id) {
+      if (account?.provider === "credentials" && user?.id) {
         const dbUser = await prisma.user.findUnique({
-          where: { githubId: String(ghProfile.id) },
+          where: { id: user.id },
+          select: {
+            id: true,
+            role: true,
+            username: true,
+            githubUsername: true,
+            status: true,
+          },
         });
         if (dbUser) {
           token.userId = dbUser.id;
           token.role = dbUser.role;
+          token.username = dbUser.username;
           token.githubUsername = dbUser.githubUsername;
+          token.status = dbUser.status;
+        }
+      } else if (ghProfile?.id) {
+        const dbUser = await prisma.user.findUnique({
+          where: { githubId: String(ghProfile.id) },
+          select: {
+            id: true,
+            role: true,
+            username: true,
+            githubUsername: true,
+            status: true,
+          },
+        });
+        if (dbUser) {
+          token.userId = dbUser.id;
+          token.role = dbUser.role;
+          token.username = dbUser.username;
+          token.githubUsername = dbUser.githubUsername;
+          token.status = dbUser.status;
         }
       } else if (token.userId) {
         const dbUser = await prisma.user.findUnique({
           where: { id: String(token.userId) },
-          select: { id: true, role: true, githubUsername: true, status: true },
+          select: {
+            id: true,
+            role: true,
+            username: true,
+            githubUsername: true,
+            status: true,
+          },
         });
         if (dbUser) {
           token.role = dbUser.role;
+          token.username = dbUser.username;
           token.githubUsername = dbUser.githubUsername;
           token.status = dbUser.status;
         }
@@ -134,7 +255,10 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
       if (session.user && token.userId) {
         session.user.id = String(token.userId);
         session.user.role = (token.role as Role) ?? Role.PARTICIPANT;
-        session.user.githubUsername = String(token.githubUsername ?? "");
+        session.user.username =
+          typeof token.username === "string" ? token.username : null;
+        session.user.githubUsername =
+          typeof token.githubUsername === "string" ? token.githubUsername : null;
       }
       return session;
     },
@@ -156,7 +280,9 @@ export async function getCurrentUser() {
     return null;
   }
 
-  return user;
+  const { passwordHash: _passwordHash, ...safeUser } = user;
+  void _passwordHash;
+  return safeUser;
 }
 
 export async function requireUser() {

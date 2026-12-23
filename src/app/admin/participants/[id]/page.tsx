@@ -5,9 +5,15 @@ import { ProgressStatus } from "@prisma/client";
 import { ArrowLeft, ExternalLink } from "lucide-react";
 import { AdminParticipantNote } from "@/components/admin-participant-note";
 import { MarkdownView } from "@/components/markdown-view";
+import { getAppProfile } from "@/config/profile";
 import { groupItemsByTitle } from "@/lib/curriculum-ui";
 import { formatDateTimeTR, formatDateTR, formatWeekRangeTR } from "@/lib/dates";
 import { prisma } from "@/lib/prisma";
+import {
+  getUserDisplayName,
+  getUserHandle,
+  getUserInitials,
+} from "@/lib/user-handle";
 
 const ATTENDANCE_LABELS: Record<string, string> = {
   PRESENT: "Katıldı",
@@ -20,41 +26,53 @@ export default async function AdminParticipantDetailPage(props: {
   params: Promise<{ id: string }>;
 }) {
   const { id } = await props.params;
+  const profile = getAppProfile();
+  const { githubSync, meetings } = profile.features;
 
-  const [participant, tracks] = await Promise.all([
-    prisma.user.findUnique({
-      where: { id },
-      include: {
-        team: true,
-        progress: true,
-        reports: {
-          orderBy: { createdAt: "desc" },
-          take: 30,
-        },
-        githubEvents: {
-          orderBy: { occurredAt: "desc" },
-          take: 25,
-        },
-        meetingAttendances: {
-          include: {
-            meeting: { select: { id: true, title: true, occurredAt: true } },
+  const [participant, tracks, githubEvents, meetingAttendances] =
+    await Promise.all([
+      prisma.user.findUnique({
+        where: { id },
+        include: {
+          team: true,
+          progress: true,
+          reports: {
+            orderBy: { createdAt: "desc" },
+            take: 30,
           },
-          orderBy: { meeting: { occurredAt: "desc" } },
-          take: 15,
         },
-      },
-    }),
-    prisma.learningTrack.findMany({
-      include: {
-        items: { orderBy: [{ order: "asc" }, { createdAt: "asc" }] },
-      },
-      orderBy: { order: "asc" },
-    }),
-  ]);
+      }),
+      prisma.learningTrack.findMany({
+        include: {
+          items: { orderBy: [{ order: "asc" }, { createdAt: "asc" }] },
+        },
+        orderBy: { order: "asc" },
+      }),
+      githubSync
+        ? prisma.githubEvent.findMany({
+            where: { userId: id },
+            orderBy: { occurredAt: "desc" },
+            take: 25,
+          })
+        : Promise.resolve([]),
+      meetings
+        ? prisma.meetingAttendance.findMany({
+            where: { userId: id },
+            include: {
+              meeting: { select: { id: true, title: true, occurredAt: true } },
+            },
+            orderBy: { meeting: { occurredAt: "desc" } },
+            take: 15,
+          })
+        : Promise.resolve([]),
+    ]);
 
   if (!participant) {
     notFound();
   }
+
+  const handle = getUserHandle(participant);
+  const displayName = getUserDisplayName(participant);
 
   const progressMap = new Map(
     participant.progress.map((p) => [p.itemId, p.status]),
@@ -76,29 +94,33 @@ export default async function AdminParticipantDetailPage(props: {
             {participant.avatarUrl ? (
               <Image
                 src={participant.avatarUrl}
-                alt={participant.githubUsername}
+                alt={handle}
                 width={52}
                 height={52}
                 className="rounded-full border border-line"
               />
             ) : (
               <div className="w-12 h-12 rounded-full bg-brand-yellow text-brand-ink font-display font-bold flex items-center justify-center">
-                {participant.githubUsername.slice(0, 2).toUpperCase()}
+                {getUserInitials(participant, 2)}
               </div>
             )}
             <div>
               <h1 className="font-display text-2xl font-bold tracking-tight text-ink">
-                {participant.name ?? participant.githubUsername}
+                {displayName}
               </h1>
               <div className="flex flex-wrap items-center gap-3 text-xs text-ink-muted mt-0.5">
-                <a
-                  href={`https://github.com/${participant.githubUsername}`}
-                  target="_blank"
-                  rel="noreferrer"
-                  className="font-mono hover:underline text-ink"
-                >
-                  @{participant.githubUsername}
-                </a>
+                {githubSync && participant.githubUsername ? (
+                  <a
+                    href={`https://github.com/${participant.githubUsername}`}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="font-mono hover:underline text-ink"
+                  >
+                    @{handle}
+                  </a>
+                ) : (
+                  <span className="font-mono text-ink">@{handle}</span>
+                )}
                 {participant.team && (
                   <span>
                     {participant.team.name} ({participant.team.projectName})
@@ -109,7 +131,7 @@ export default async function AdminParticipantDetailPage(props: {
             </div>
           </div>
 
-          {participant.personalRepoUrl && (
+          {githubSync && participant.personalRepoUrl && (
             <a
               href={participant.personalRepoUrl}
               target="_blank"
@@ -229,79 +251,85 @@ export default async function AdminParticipantDetailPage(props: {
         )}
       </section>
 
-      <section className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-        <div className="bg-panel border border-line rounded-xl p-5 space-y-3">
-          <h2 className="font-display text-base font-semibold text-ink">
-            GitHub Hareketleri ({participant.githubEvents.length})
-          </h2>
-          {participant.githubEvents.length === 0 ? (
-            <p className="text-xs text-ink-muted">
-              Eşleşmiş GitHub hareketi henüz yok.
-            </p>
-          ) : (
-            <ul className="divide-y divide-line">
-              {participant.githubEvents.map((ev) => (
-                <li
-                  key={ev.id}
-                  className="py-2 flex items-center justify-between gap-3 text-xs"
-                >
-                  <div className="flex items-center gap-2 min-w-0">
-                    <span className="font-mono px-1.5 py-0.5 rounded bg-canvas border border-line text-ink-muted shrink-0">
-                      {ev.eventType}
-                    </span>
-                    <a
-                      href={ev.url}
-                      target="_blank"
-                      rel="noreferrer"
-                      className="text-ink hover:underline truncate"
+      {(githubSync || meetings) && (
+        <section className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+          {githubSync && (
+            <div className="bg-panel border border-line rounded-xl p-5 space-y-3">
+              <h2 className="font-display text-base font-semibold text-ink">
+                GitHub Hareketleri ({githubEvents.length})
+              </h2>
+              {githubEvents.length === 0 ? (
+                <p className="text-xs text-ink-muted">
+                  Eşleşmiş GitHub hareketi henüz yok.
+                </p>
+              ) : (
+                <ul className="divide-y divide-line">
+                  {githubEvents.map((ev) => (
+                    <li
+                      key={ev.id}
+                      className="py-2 flex items-center justify-between gap-3 text-xs"
                     >
-                      {ev.title}
-                    </a>
-                  </div>
-                  <span className="text-ink-muted shrink-0">
-                    {formatDateTR(ev.occurredAt)}
-                  </span>
-                </li>
-              ))}
-            </ul>
+                      <div className="flex items-center gap-2 min-w-0">
+                        <span className="font-mono px-1.5 py-0.5 rounded bg-canvas border border-line text-ink-muted shrink-0">
+                          {ev.eventType}
+                        </span>
+                        <a
+                          href={ev.url}
+                          target="_blank"
+                          rel="noreferrer"
+                          className="text-ink hover:underline truncate"
+                        >
+                          {ev.title}
+                        </a>
+                      </div>
+                      <span className="text-ink-muted shrink-0">
+                        {formatDateTR(ev.occurredAt)}
+                      </span>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </div>
           )}
-        </div>
 
-        <div className="bg-panel border border-line rounded-xl p-5 space-y-3">
-          <h2 className="font-display text-base font-semibold text-ink">
-            Toplantı Katılımı ({participant.meetingAttendances.length})
-          </h2>
-          {participant.meetingAttendances.length === 0 ? (
-            <p className="text-xs text-ink-muted">
-              Henüz kayıtlı toplantı yoklaması yok.
-            </p>
-          ) : (
-            <ul className="divide-y divide-line">
-              {participant.meetingAttendances.map((att) => (
-                <li
-                  key={att.id}
-                  className="py-2 flex items-center justify-between gap-3 text-xs"
-                >
-                  <span className="text-ink truncate">
-                    {att.meeting.title} ({formatDateTR(att.meeting.occurredAt)})
-                  </span>
-                  <span
-                    className={`px-2 py-0.5 rounded-full border shrink-0 ${
-                      att.status === "PRESENT"
-                        ? "border-status-ok/40 text-status-ok bg-status-ok/10"
-                        : att.status === "ABSENT"
-                          ? "border-status-alert/40 text-status-alert bg-status-alert/10"
-                          : "border-line text-ink-muted bg-canvas"
-                    }`}
-                  >
-                    {ATTENDANCE_LABELS[att.status] ?? att.status}
-                  </span>
-                </li>
-              ))}
-            </ul>
+          {meetings && (
+            <div className="bg-panel border border-line rounded-xl p-5 space-y-3">
+              <h2 className="font-display text-base font-semibold text-ink">
+                Toplantı Katılımı ({meetingAttendances.length})
+              </h2>
+              {meetingAttendances.length === 0 ? (
+                <p className="text-xs text-ink-muted">
+                  Henüz kayıtlı toplantı yoklaması yok.
+                </p>
+              ) : (
+                <ul className="divide-y divide-line">
+                  {meetingAttendances.map((att) => (
+                    <li
+                      key={att.id}
+                      className="py-2 flex items-center justify-between gap-3 text-xs"
+                    >
+                      <span className="text-ink truncate">
+                        {att.meeting.title} ({formatDateTR(att.meeting.occurredAt)})
+                      </span>
+                      <span
+                        className={`px-2 py-0.5 rounded-full border shrink-0 ${
+                          att.status === "PRESENT"
+                            ? "border-status-ok/40 text-status-ok bg-status-ok/10"
+                            : att.status === "ABSENT"
+                              ? "border-status-alert/40 text-status-alert bg-status-alert/10"
+                              : "border-line text-ink-muted bg-canvas"
+                        }`}
+                      >
+                        {ATTENDANCE_LABELS[att.status] ?? att.status}
+                      </span>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </div>
           )}
-        </div>
-      </section>
+        </section>
+      )}
     </div>
   );
 }

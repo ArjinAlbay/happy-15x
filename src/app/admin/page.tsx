@@ -2,11 +2,15 @@ import Link from "next/link";
 import { AdminAnnouncementForm } from "@/components/admin-announcement-form";
 import { AdminQuickActions } from "@/components/admin-quick-actions";
 import { MarkdownView } from "@/components/markdown-view";
+import { getAppProfile } from "@/config/profile";
 import { formatDateTimeTR } from "@/lib/dates";
 import { prisma } from "@/lib/prisma";
 import { buildWeeklySummary } from "@/lib/summary";
 
 export default async function AdminDashboardPage() {
+  const profile = getAppProfile();
+  const githubSyncEnabled = profile.features.githubSync;
+
   const [summary, briefings, announcement] = await Promise.all([
     buildWeeklySummary(),
     prisma.aiBriefing.findMany({
@@ -40,7 +44,7 @@ export default async function AdminDashboardPage() {
             </p>
           </div>
         </div>
-        <AdminQuickActions />
+        <AdminQuickActions githubSyncEnabled={githubSyncEnabled} />
       </header>
 
       <AdminAnnouncementForm
@@ -49,7 +53,11 @@ export default async function AdminDashboardPage() {
         initialActive={announcement?.active ?? true}
       />
 
-      <section className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+      <section
+        className={`grid grid-cols-2 gap-4 ${
+          githubSyncEnabled ? "lg:grid-cols-4" : "lg:grid-cols-3"
+        }`}
+      >
         <div className="bg-panel border border-line rounded-xl p-4">
           <div className="text-xs text-ink-muted">Katılımcılar</div>
           <div className="font-display text-2xl font-bold text-ink mt-1">
@@ -76,19 +84,21 @@ export default async function AdminDashboardPage() {
             {summary.totals.teamsCount}
           </div>
           <div className="text-xs text-ink-muted mt-0.5">
-            happyhackingspace
+            {profile.copy.teamsCardSubtext}
           </div>
         </div>
 
-        <div className="bg-panel border border-line rounded-xl p-4">
-          <div className="text-xs text-ink-muted">Haftalık GitHub</div>
-          <div className="font-display text-2xl font-bold text-ink mt-1">
-            {summary.totals.githubEventsThisWeek}
+        {githubSyncEnabled && (
+          <div className="bg-panel border border-line rounded-xl p-4">
+            <div className="text-xs text-ink-muted">Haftalık GitHub</div>
+            <div className="font-display text-2xl font-bold text-ink mt-1">
+              {summary.totals.githubEventsThisWeek}
+            </div>
+            <div className="text-xs text-ink-muted mt-0.5">
+              commit, PR ve issue
+            </div>
           </div>
-          <div className="text-xs text-ink-muted mt-0.5">
-            commit, PR ve issue
-          </div>
-        </div>
+        )}
       </section>
 
       <section className="bg-panel border border-line rounded-xl p-6 space-y-3">
@@ -163,7 +173,7 @@ export default async function AdminDashboardPage() {
                   {summary.attentionSignals.withBlockers.map((b, i) => (
                     <li
                       key={i}
-                      className="rounded-lg bg-brand-yellow/20 border border-brand-yellow px-3 py-2 text-xs text-ink"
+                      className="rounded-lg bg-brand-yellow/15 border border-brand-yellow/60 px-3 py-2 text-xs text-ink"
                     >
                       <span className="font-mono font-semibold">{b.participant}:</span>{" "}
                       {b.blocker}
@@ -186,25 +196,27 @@ export default async function AdminDashboardPage() {
               )}
             </div>
 
-            <div>
-              <div className="text-xs font-medium text-ink-muted mb-1">
-                Bu hafta GitHub hareketi görünmeyen takımlar
+            {githubSyncEnabled && (
+              <div>
+                <div className="text-xs font-medium text-ink-muted mb-1">
+                  Bu hafta GitHub hareketi görünmeyen takımlar
+                </div>
+                {summary.attentionSignals.quietTeams.length === 0 ? (
+                  <p className="text-xs text-ink-muted">Sessiz takım yok.</p>
+                ) : (
+                  <p className="text-xs text-ink">
+                    {summary.attentionSignals.quietTeams.join(", ")}
+                  </p>
+                )}
               </div>
-              {summary.attentionSignals.quietTeams.length === 0 ? (
-                <p className="text-xs text-ink-muted">Sessiz takım yok.</p>
-              ) : (
-                <p className="text-xs text-ink">
-                  {summary.attentionSignals.quietTeams.join(", ")}
-                </p>
-              )}
-            </div>
+            )}
           </div>
         </div>
 
         <div className="bg-panel border border-line rounded-xl p-5 space-y-4">
           <div className="flex items-center justify-between">
             <h2 className="font-display text-base font-semibold text-ink">
-              Takımlar (Bu Hafta)
+              {githubSyncEnabled ? "Takımlar (Bu Hafta)" : "Takımlar"}
             </h2>
             <Link
               href="/admin/teams"
@@ -216,8 +228,15 @@ export default async function AdminDashboardPage() {
 
           {summary.teams.length === 0 ? (
             <p className="text-sm text-ink-muted">
-              Henüz takım eklenmedi. Takımlar sayfasından 5 takımı ve{" "}
-              <code className="font-mono text-xs">happyhackingspace</code> repolarını ekleyebilirsin.
+              {githubSyncEnabled ? (
+                <>
+                  Henüz takım eklenmedi. Takımlar sayfasından 5 takımı ve{" "}
+                  <code className="font-mono text-xs">happyhackingspace</code>{" "}
+                  repolarını ekleyebilirsin.
+                </>
+              ) : (
+                "Henüz takım eklenmedi. Takımlar sayfasından yeni takım ve proje oluşturabilirsin."
+              )}
             </p>
           ) : (
             <ul className="divide-y divide-line">
@@ -230,13 +249,16 @@ export default async function AdminDashboardPage() {
                     <div className="font-medium text-ink truncate">
                       {t.name} — {t.projectName}
                     </div>
-                    <div className="font-mono text-xs text-ink-muted truncate">
-                      {t.githubRepo ?? "Repo bağlanmadı"}
-                    </div>
+                    {githubSyncEnabled && (
+                      <div className="font-mono text-xs text-ink-muted truncate">
+                        {t.githubRepo ?? "Repo bağlanmadı"}
+                      </div>
+                    )}
                   </div>
                   <div className="text-right font-mono text-xs text-ink shrink-0">
-                    {t.eventsThisWeek.commits}c / {t.eventsThisWeek.prs}pr /{" "}
-                    {t.eventsThisWeek.issues}i
+                    {githubSyncEnabled
+                      ? `${t.eventsThisWeek.commits}c / ${t.eventsThisWeek.prs}pr / ${t.eventsThisWeek.issues}i`
+                      : `${t.memberCount} üye`}
                   </div>
                 </li>
               ))}

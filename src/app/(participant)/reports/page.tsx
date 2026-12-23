@@ -1,5 +1,6 @@
 import { ProgressStatus } from "@prisma/client";
 import { ReportComposer } from "@/components/report-composer";
+import { getAppProfile } from "@/config/profile";
 import { requireUser } from "@/lib/auth";
 import { parseCurriculumTitle } from "@/lib/curriculum-ui";
 import { formatDateTimeTR, formatWeekRangeTR, getWeekStart } from "@/lib/dates";
@@ -9,6 +10,7 @@ export default async function ReportsPage(props: {
   searchParams: Promise<{ item?: string }>;
 }) {
   const user = await requireUser();
+  const profile = getAppProfile();
   const { item: preselectedItemId } = await props.searchParams;
   const weekStart = getWeekStart();
 
@@ -22,14 +24,16 @@ export default async function ReportsPage(props: {
         where: { userId: user.id, status: ProgressStatus.COMPLETED },
         select: { itemId: true },
       }),
-      prisma.githubEvent.findMany({
-        where: {
-          userId: user.id,
-          occurredAt: { gte: weekStart },
-        },
-        orderBy: { occurredAt: "desc" },
-        take: 8,
-      }),
+      profile.features.githubSync
+        ? prisma.githubEvent.findMany({
+            where: {
+              userId: user.id,
+              occurredAt: { gte: weekStart },
+            },
+            orderBy: { occurredAt: "desc" },
+            take: 8,
+          })
+        : Promise.resolve([]),
       prisma.report.findMany({
         where: { userId: user.id },
         orderBy: [{ weekStart: "desc" }, { createdAt: "desc" }],
@@ -59,6 +63,9 @@ export default async function ReportsPage(props: {
       <ReportComposer
         currentWeekLabel={formatWeekRangeTR(weekStart)}
         initialSelectedItemId={preselectedItemId}
+        linkPlaceholder={
+          profile.features.githubSync ? "https://github.com/..." : "https://..."
+        }
         learningOptions={allItems.map((item) => ({
           id: item.id,
           title: parseCurriculumTitle(item.title).label,

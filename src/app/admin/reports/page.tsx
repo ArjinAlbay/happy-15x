@@ -1,6 +1,7 @@
 import { AdminReportsClient } from "@/components/admin-reports";
 import { formatDateTimeTR, formatWeekRangeTR } from "@/lib/dates";
 import { prisma } from "@/lib/prisma";
+import { getUserDisplayName, getUserHandle } from "@/lib/user-handle";
 
 export default async function AdminReportsPage() {
   const reports = await prisma.report.findMany({
@@ -8,6 +9,7 @@ export default async function AdminReportsPage() {
       user: {
         select: {
           name: true,
+          username: true,
           githubUsername: true,
           team: { select: { name: true } },
         },
@@ -39,8 +41,8 @@ export default async function AdminReportsPage() {
           adminNote: r.adminNote,
           status: r.status,
           createdAtLabel: formatDateTimeTR(r.createdAt),
-          authorName: r.user.name ?? r.user.githubUsername,
-          authorGithub: r.user.githubUsername,
+          authorName: getUserDisplayName(r.user),
+          authorGithub: getUserHandle(r.user),
           teamName: r.user.team?.name ?? null,
         }))}
       />
