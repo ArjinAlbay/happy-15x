@@ -56,7 +56,7 @@ export default async function ReportsPage(props: {
           Raporlarım
         </h1>
         <p className="text-sm text-ink-muted mt-1">
-          Bitirdiğin eğitim adımlarını seçip raporunu gönder; seçtiğin konular otomatik tamamlandı olarak işaretlenir.
+          Çalışma raporunu yaz; istersen bitirdiğin 1 eğitim konusunu seçerek raporla birlikte tamamlayabilirsin.
         </p>
       </header>
 

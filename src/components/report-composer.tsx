@@ -2,7 +2,7 @@
 
 import { useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
-import { Check, ExternalLink, Pencil, Search, Trash2, X } from "lucide-react";
+import { Check, ExternalLink, Pencil, Trash2 } from "lucide-react";
 import { MarkdownView } from "./markdown-view";
 
 interface LearningOption {
@@ -55,10 +55,9 @@ export function ReportComposer({
   const [content, setContent] = useState("");
   const [linksText, setLinksText] = useState("");
   const [blockers, setBlockers] = useState("");
-  const [selectedItems, setSelectedItems] = useState<string[]>(
-    preselectedOption ? [preselectedOption.id] : [],
+  const [selectedItemId, setSelectedItemId] = useState<string>(
+    preselectedOption ? preselectedOption.id : "",
   );
-  const [lessonQuery, setLessonQuery] = useState("");
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [success, setSuccess] = useState<string | null>(null);
@@ -72,30 +71,35 @@ export function ReportComposer({
   const [editSaving, setEditSaving] = useState(false);
   const [editError, setEditError] = useState<string | null>(null);
 
-  const filteredOptions = useMemo(() => {
-    const q = lessonQuery.trim().toLowerCase();
-    const list = q
-      ? learningOptions.filter(
-          (o) =>
-            o.title.toLowerCase().includes(q) ||
-            o.trackTitle.toLowerCase().includes(q) ||
-            (o.groupTitle ?? "").toLowerCase().includes(q),
-        )
-      : learningOptions.filter((o) => !o.completed);
-    return list.slice(0, 18);
-  }, [learningOptions, lessonQuery]);
+  const optionById = useMemo(
+    () => new Map(learningOptions.map((o) => [o.id, o])),
+    [learningOptions],
+  );
 
-  const selectedLabels = useMemo(() => {
-    const map = new Map(learningOptions.map((o) => [o.id, o]));
-    return selectedItems
-      .map((id) => map.get(id))
-      .filter((x): x is LearningOption => Boolean(x));
-  }, [learningOptions, selectedItems]);
+  const groupedOptions = useMemo(() => {
+    const groups = new Map<string, LearningOption[]>();
+    for (const opt of learningOptions) {
+      const list = groups.get(opt.trackTitle) ?? [];
+      list.push(opt);
+      groups.set(opt.trackTitle, list);
+    }
+    return Array.from(groups.entries());
+  }, [learningOptions]);
 
-  function toggleItem(id: string) {
-    setSelectedItems((prev) =>
-      prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id],
-    );
+  function handleTopicChange(nextId: string) {
+    const prevOpt = selectedItemId ? optionById.get(selectedItemId) : undefined;
+    const prevAutoTitle = prevOpt
+      ? `${prevOpt.trackTitle}: ${prevOpt.title}`
+      : "";
+    const nextOpt = nextId ? optionById.get(nextId) : undefined;
+    const nextAutoTitle = nextOpt
+      ? `${nextOpt.trackTitle}: ${nextOpt.title}`
+      : "";
+
+    setSelectedItemId(nextId);
+    if (!title.trim() || (prevAutoTitle && title === prevAutoTitle)) {
+      setTitle(nextAutoTitle);
+    }
   }
 
   async function handleSubmit(e: React.FormEvent) {
@@ -118,7 +122,7 @@ export function ReportComposer({
           content,
           links,
           blockers,
-          completedItemIds: selectedItems,
+          completedItemIds: selectedItemId ? [selectedItemId] : [],
         }),
       });
       const data = await res.json();
@@ -129,12 +133,11 @@ export function ReportComposer({
         setContent("");
         setLinksText("");
         setBlockers("");
-        setSelectedItems([]);
-        setLessonQuery("");
+        setSelectedItemId("");
         const completedCount = (data.completedItemIds ?? []).length;
         setSuccess(
           completedCount > 0
-            ? `Rapor kaydedildi ve ${completedCount} konu tamamlandı olarak işaretlendi.`
+            ? "Rapor kaydedildi ve seçili konu tamamlandı olarak işaretlendi."
             : "Rapor kaydedildi.",
         );
         router.refresh();
@@ -210,81 +213,53 @@ export function ReportComposer({
           </span>
         </div>
 
-        <div className="rounded-lg bg-canvas border border-line p-4 space-y-3">
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-            <div className="text-xs font-medium text-ink">
-              Bitirdiğin konuları seç (rapor kaydedilince otomatik tamamlandı işaretlenir):
-            </div>
-            <div className="relative sm:w-64">
-              <Search className="w-3.5 h-3.5 text-ink-muted absolute left-2.5 top-1/2 -translate-y-1/2" />
-              <input
-                type="text"
-                value={lessonQuery}
-                onChange={(e) => setLessonQuery(e.target.value)}
-                placeholder="Konu ara (Python, Chapter 1...)"
-                className="w-full rounded-md border border-line bg-panel pl-8 pr-2.5 py-1 text-xs text-ink placeholder:text-ink-muted/70"
-              />
-            </div>
-          </div>
-
-          {selectedLabels.length > 0 && (
-            <div className="flex flex-wrap gap-1.5">
-              {selectedLabels.map((opt) => (
-                <button
-                  key={opt.id}
-                  type="button"
-                  onClick={() => toggleItem(opt.id)}
-                  className="inline-flex items-center gap-1 text-xs px-2.5 py-1 rounded-md bg-brand-yellow border border-ink/20 text-brand-ink font-medium"
-                >
-                  <span>
-                    {opt.trackTitle}: {opt.title}
-                  </span>
-                  <X className="w-3 h-3" />
-                </button>
-              ))}
-            </div>
-          )}
-
-          <div className="flex flex-wrap gap-1.5 max-h-32 overflow-y-auto">
-            {filteredOptions.map((opt) => {
-              const active = selectedItems.includes(opt.id);
-              if (active) return null;
-              return (
-                <button
-                  key={opt.id}
-                  type="button"
-                  onClick={() => toggleItem(opt.id)}
-                  className="text-xs px-2.5 py-1 rounded-md border bg-panel border-line text-ink-muted hover:text-ink hover:border-ink/30 transition-colors text-left"
-                >
-                  {opt.trackTitle}: {opt.title}
-                </button>
-              );
-            })}
-          </div>
-
-          {recentGithubHints.length > 0 && (
-            <div className="pt-2 border-t border-line">
-              <div className="text-xs font-medium text-ink mb-1">
-                Bu haftaki GitHub hareketlerin (hatırlatma için):
-              </div>
-              <ul className="space-y-1">
-                {recentGithubHints.map((ev, idx) => (
-                  <li key={idx} className="text-xs text-ink-muted truncate">
-                    <span className="font-mono mr-1.5">[{ev.eventType}]</span>
-                    <a
-                      href={ev.url}
-                      target="_blank"
-                      rel="noreferrer"
-                      className="hover:underline text-ink"
-                    >
-                      {ev.title}
-                    </a>
-                  </li>
+        <label className="block">
+          <span className="text-xs font-medium text-ink">
+            Eğitim konusu (opsiyonel — en fazla 1 konu)
+          </span>
+          <select
+            value={selectedItemId}
+            onChange={(e) => handleTopicChange(e.target.value)}
+            className="mt-1.5 w-full rounded-lg border border-line bg-canvas px-3.5 py-2 text-sm text-ink"
+          >
+            <option value="">Genel rapor (konu seçilmedi)</option>
+            {groupedOptions.map(([trackTitle, items]) => (
+              <optgroup key={trackTitle} label={trackTitle}>
+                {items.map((opt) => (
+                  <option key={opt.id} value={opt.id}>
+                    {opt.completed ? "✓ " : ""}
+                    {opt.groupTitle ? `${opt.groupTitle} — ` : ""}
+                    {opt.title}
+                    {opt.completed ? " (Tamamlandı)" : ""}
+                  </option>
                 ))}
-              </ul>
+              </optgroup>
+            ))}
+          </select>
+        </label>
+
+        {recentGithubHints.length > 0 && (
+          <div className="rounded-lg bg-canvas border border-line px-3.5 py-2.5">
+            <div className="text-xs font-medium text-ink mb-1">
+              Bu haftaki GitHub hareketlerin (hatırlatma için):
             </div>
-          )}
-        </div>
+            <ul className="space-y-1">
+              {recentGithubHints.map((ev, idx) => (
+                <li key={idx} className="text-xs text-ink-muted truncate">
+                  <span className="font-mono mr-1.5">[{ev.eventType}]</span>
+                  <a
+                    href={ev.url}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="hover:underline text-ink"
+                  >
+                    {ev.title}
+                  </a>
+                </li>
+              ))}
+            </ul>
+          </div>
+        )}
 
         <label className="block">
           <span className="text-xs font-medium text-ink">Başlık</span>

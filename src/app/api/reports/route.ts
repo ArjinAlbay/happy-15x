@@ -10,7 +10,10 @@ const createReportSchema = z.object({
   title: z.string().trim().min(2, "Başlık en az 2 karakter olmalı.").max(160),
   content: z.string().trim().min(5, "Rapor metni çok kısa.").max(20000),
   weekStart: z.string().optional(),
-  completedItemIds: z.array(z.string()).max(50).optional(),
+  completedItemIds: z
+    .array(z.string())
+    .max(1, "Bir raporda en fazla 1 konu seçilebilir.")
+    .optional(),
   links: z
     .array(
       z
