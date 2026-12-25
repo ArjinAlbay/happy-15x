@@ -26,14 +26,16 @@ async function main() {
     where: { id: "track_python" },
     update: {
       title: "Python",
-      description: "freeCodeCamp Python (v9) eğitim adımları ve bireysel çalışmalar",
+      description:
+        "freeCodeCamp Python Programming Fundamentals eğitim adımları ve bireysel çalışmalar",
       order: 2,
     },
     create: {
       id: "track_python",
       type: TrackType.PYTHON,
       title: "Python",
-      description: "freeCodeCamp Python (v9) eğitim adımları ve bireysel çalışmalar",
+      description:
+        "freeCodeCamp Python Programming Fundamentals eğitim adımları ve bireysel çalışmalar",
       order: 2,
     },
   });
@@ -93,6 +95,15 @@ async function main() {
       },
     });
   }
+
+  const validPythonIds = curriculumData.python.map((item) => item.id);
+  await prisma.learningItem.deleteMany({
+    where: {
+      trackId: pythonTrack.id,
+      id: { notIn: validPythonIds },
+      progress: { none: {} },
+    },
+  });
 
   for (const item of curriculumData.computerScience) {
     await prisma.learningItem.upsert({
