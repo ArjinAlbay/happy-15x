@@ -22,7 +22,29 @@ import {
   groupItemsByTitle,
   parseCurriculumTitle,
 } from "@/lib/curriculum-ui";
-import type { SerializedTrackSchedule } from "@/lib/schedule";
+import {
+  isTrackReportBlocked,
+  type PythonModuleDifficulty,
+  type SerializedModuleDeadline,
+  type SerializedTrackSchedule,
+} from "@/lib/schedule";
+
+function difficultyBadgeClass(diff: PythonModuleDifficulty): string {
+  switch (diff) {
+    case "Temel":
+      return "border-emerald-500/50 text-emerald-700 dark:text-emerald-300";
+    case "Orta":
+      return "border-sky-500/50 text-sky-700 dark:text-sky-300";
+    case "Orta-Zor":
+      return "border-amber-500/60 text-amber-700 dark:text-brand-yellow";
+    case "Zor":
+      return "border-rose-500/60 text-rose-700 dark:text-rose-300";
+    case "Tekrar":
+      return "border-violet-500/50 text-violet-700 dark:text-violet-300";
+    case "Sınav":
+      return "border-rose-500/70 text-rose-700 dark:text-rose-300";
+  }
+}
 
 interface TrackItemView {
   id: string;
@@ -92,7 +114,28 @@ function TrackScheduleBadge({
     return (
       <span className="inline-flex items-center gap-1 text-[11px] font-semibold px-2 py-0.5 rounded-full bg-status-alert/15 border border-status-alert/35 text-status-alert">
         <AlertTriangle className="w-3 h-3" />
-        <span>Süre {schedule.overdueDays} gün aşıldı</span>
+        <span>Süre {schedule.overdueDays} gün aşıldı · Rapor kapalı</span>
+      </span>
+    );
+  }
+
+  if (schedule.reportLockState === "LAST_DAY_LOCKED") {
+    return (
+      <span className="inline-flex items-center gap-1 text-[11px] font-semibold px-2 py-0.5 rounded-full bg-status-wait/15 border border-status-wait/40 text-ink">
+        <Lock className="w-3 h-3 text-status-wait" />
+        <span>Son gün · Rapor kapalı ({schedule.deadlineAtLabel})</span>
+      </span>
+    );
+  }
+
+  if (schedule.reportLockState === "GRACE_PERIOD") {
+    return (
+      <span className="inline-flex items-center gap-1 text-[11px] font-semibold px-2 py-0.5 rounded-full bg-brand-primary/20 border border-brand-primary/50 text-ink">
+        <CalendarClock className="w-3 h-3" />
+        <span>
+          Ek süre · Son {Math.max(0, schedule.remainingDays ?? 0)} gün (
+          {schedule.deadlineAtLabel})
+        </span>
       </span>
     );
   }
@@ -176,7 +219,7 @@ export function LearningChecklist({ tracks }: { tracks: TrackView[] }) {
       {/* Sıralı Takvim Yol Haritası */}
       {tracks.some((t) => t.schedule) && (
         <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
-          {tracks.map((track, idx) => {
+          {tracks.map((track) => {
             const s = track.schedule;
             if (!s) return null;
             const isLocked = s.state === "LOCKED";
@@ -198,7 +241,8 @@ export function LearningChecklist({ tracks }: { tracks: TrackView[] }) {
               >
                 <div className="flex items-center justify-between gap-2">
                   <span className="text-xs font-semibold text-ink truncate">
-                    {idx + 1}. {track.title}
+                    {s.phaseNumber}. Aşama
+                    {s.isParallelPhase ? " (Paralel)" : ""} · {track.title}
                   </span>
                   <span className="text-[11px] font-mono text-ink-muted shrink-0">
                     {s.durationLabel}
@@ -210,10 +254,26 @@ export function LearningChecklist({ tracks }: { tracks: TrackView[] }) {
                       Tamamlandı ({s.completedAtLabel})
                     </span>
                   ) : isLocked ? (
-                    <span>Önceki eğitim bitince süresi aktif olur</span>
+                    <span>
+                      {s.waitingForTrackTitle
+                        ? `${s.waitingForTrackTitle} bitince aktif olur`
+                        : "Önceki aşama bitince aktif olur"}
+                    </span>
                   ) : isOverdue ? (
                     <span className="text-status-alert font-semibold">
-                      Süre {s.overdueDays} gün aşıldı ({s.deadlineAtLabel})
+                      Süre {s.overdueDays} gün aşıldı · Rapor kapalı (
+                      {s.deadlineAtLabel})
+                    </span>
+                  ) : s.reportLockState === "LAST_DAY_LOCKED" ? (
+                    <span className="text-status-wait font-semibold">
+                      Son gün · Rapor gönderimi kapalı ({s.deadlineAtLabel})
+                    </span>
+                  ) : s.reportLockState === "GRACE_PERIOD" ? (
+                    <span>
+                      <strong className="text-ink">
+                        Ek süre: {Math.max(0, s.remainingDays ?? 0)} gün kaldı
+                      </strong>{" "}
+                      (Bitiş: {s.deadlineAtLabel})
                     </span>
                   ) : (
                     <span>
@@ -252,6 +312,12 @@ export function LearningChecklist({ tracks }: { tracks: TrackView[] }) {
         const isPython = track.title.toLowerCase().includes("python");
         const isGit = track.title.toLowerCase().includes("git");
         const schedule = track.schedule;
+        const reportBlocked = schedule
+          ? isTrackReportBlocked(schedule.reportLockState)
+          : false;
+        const moduleDeadlineByGroup = new Map<string, SerializedModuleDeadline>(
+          (schedule?.moduleDeadlines ?? []).map((m) => [m.groupTitle, m]),
+        );
 
         return (
           <details
@@ -298,6 +364,25 @@ export function LearningChecklist({ tracks }: { tracks: TrackView[] }) {
               </div>
             )}
 
+            {schedule?.reportLockMessage && (
+              <div
+                className={`px-5 py-3 border-t flex items-center gap-2.5 text-xs ${
+                  schedule.reportLockState === "GRACE_PERIOD"
+                    ? "bg-brand-primary/10 border-brand-primary/35 text-ink"
+                    : schedule.reportLockState === "LAST_DAY_LOCKED"
+                      ? "bg-status-wait/10 border-status-wait/35 text-ink"
+                      : "bg-status-alert/10 border-status-alert/35 text-status-alert"
+                }`}
+              >
+                {reportBlocked ? (
+                  <Lock className="w-3.5 h-3.5 shrink-0" />
+                ) : (
+                  <CalendarClock className="w-3.5 h-3.5 shrink-0" />
+                )}
+                <span>{schedule.reportLockMessage}</span>
+              </div>
+            )}
+
             <div className="border-t border-line divide-y divide-line/60">
               {groups.length === 0 ? (
                 <div className="px-6 py-5 text-sm text-ink-muted">
@@ -308,6 +393,9 @@ export function LearningChecklist({ tracks }: { tracks: TrackView[] }) {
                   const grpDone = grp.items.filter(
                     (i) => statuses[i.id] === "COMPLETED",
                   ).length;
+                  const grpComplete =
+                    grp.items.length > 0 && grpDone === grp.items.length;
+                  const modMeta = moduleDeadlineByGroup.get(grp.name);
 
                   return (
                     <details
@@ -315,7 +403,7 @@ export function LearningChecklist({ tracks }: { tracks: TrackView[] }) {
                       open={trackIdx === defaultOpenTrackIndex && grpIdx === 0}
                       className="group/mod"
                     >
-                      <summary className="cursor-pointer list-none px-5 py-3.5 flex items-center justify-between gap-4 hover:bg-canvas/50 transition-colors select-none">
+                      <summary className="cursor-pointer list-none px-5 py-3.5 flex flex-wrap items-center justify-between gap-2.5 hover:bg-canvas/50 transition-colors select-none">
                         <div className="flex items-center gap-2.5 min-w-0">
                           <ChevronRight className="w-4 h-4 text-ink-muted shrink-0 transition-transform group-open/mod:rotate-90" />
                           <StatusRing
@@ -325,10 +413,32 @@ export function LearningChecklist({ tracks }: { tracks: TrackView[] }) {
                           <span className="text-sm sm:text-[15px] font-medium text-ink truncate">
                             {grp.name}
                           </span>
+                          {modMeta && (
+                            <span
+                              className={`text-[10px] leading-none px-1.5 py-0.5 rounded border font-medium shrink-0 ${difficultyBadgeClass(modMeta.difficulty)}`}
+                            >
+                              {modMeta.difficulty} · {modMeta.days}g
+                            </span>
+                          )}
                         </div>
-                        <span className="text-xs font-mono text-ink-muted shrink-0">
-                          {grpDone} / {grp.items.length} adım
-                        </span>
+                        <div className="flex items-center gap-2.5 shrink-0">
+                          {modMeta?.deadlineAtLabel && !grpComplete && (
+                            <span
+                              className={`text-[11px] font-mono ${
+                                modMeta.isOverdue
+                                  ? "text-status-alert font-semibold"
+                                  : modMeta.isDueSoon
+                                    ? "text-status-wait font-medium"
+                                    : "text-ink-muted"
+                              }`}
+                            >
+                              Hedef: {modMeta.deadlineAtLabel}
+                            </span>
+                          )}
+                          <span className="text-xs font-mono text-ink-muted shrink-0">
+                            {grpDone} / {grp.items.length} adım
+                          </span>
+                        </div>
                       </summary>
 
                       <div className="pl-7 pr-4 pb-3">
@@ -345,29 +455,38 @@ export function LearningChecklist({ tracks }: { tracks: TrackView[] }) {
                                 className="group/row rounded-lg px-3 py-2 flex items-center justify-between gap-3 hover:bg-canvas transition-colors"
                               >
                                 <div className="flex items-center gap-2.5 min-w-0">
-                                  <Link
-                                    href={reportHref}
-                                    title={
-                                      status === "COMPLETED"
-                                        ? "Tamamlandı (Raporlarım sayfasında yeni rapor yaz)"
-                                        : "Rapor yazarak tamamla"
-                                    }
-                                    aria-label={`${parsed.label} için rapor yaz`}
-                                    className={`w-4 h-4 rounded-full inline-flex items-center justify-center border shrink-0 transition-colors ${
-                                      status === "COMPLETED"
-                                        ? "bg-status-ok border-status-ok text-white"
-                                        : status === "IN_PROGRESS"
-                                          ? "bg-brand-primary border-brand-primary text-brand-ink"
-                                          : "border-ink-muted/60 hover:border-brand-primary"
-                                    }`}
-                                  >
-                                    {status === "COMPLETED" && (
-                                      <Check className="w-2.5 h-2.5 stroke-[3]" />
-                                    )}
-                                    {status === "IN_PROGRESS" && (
-                                      <Clock className="w-2.5 h-2.5" />
-                                    )}
-                                  </Link>
+                                  {reportBlocked && status !== "COMPLETED" ? (
+                                    <span
+                                      title="Rapor gönderimi şu an kapalı"
+                                      className="w-4 h-4 rounded-full inline-flex items-center justify-center border border-line bg-canvas text-ink-muted shrink-0"
+                                    >
+                                      <Lock className="w-2.5 h-2.5" />
+                                    </span>
+                                  ) : (
+                                    <Link
+                                      href={reportHref}
+                                      title={
+                                        status === "COMPLETED"
+                                          ? "Tamamlandı (Raporlarım sayfasında yeni rapor yaz)"
+                                          : "Rapor yazarak tamamla"
+                                      }
+                                      aria-label={`${parsed.label} için rapor yaz`}
+                                      className={`w-4 h-4 rounded-full inline-flex items-center justify-center border shrink-0 transition-colors ${
+                                        status === "COMPLETED"
+                                          ? "bg-status-ok border-status-ok text-white"
+                                          : status === "IN_PROGRESS"
+                                            ? "bg-brand-primary border-brand-primary text-brand-ink"
+                                            : "border-ink-muted/60 hover:border-brand-primary"
+                                      }`}
+                                    >
+                                      {status === "COMPLETED" && (
+                                        <Check className="w-2.5 h-2.5 stroke-[3]" />
+                                      )}
+                                      {status === "IN_PROGRESS" && (
+                                        <Clock className="w-2.5 h-2.5" />
+                                      )}
+                                    </Link>
+                                  )}
 
                                   <span
                                     className={`text-sm truncate ${
@@ -411,13 +530,20 @@ export function LearningChecklist({ tracks }: { tracks: TrackView[] }) {
                                         Devam ediyor
                                       </button>
 
-                                      <Link
-                                        href={reportHref}
-                                        className="opacity-0 group-hover/row:opacity-100 focus:opacity-100 inline-flex items-center gap-1 text-[11px] px-2 py-0.5 rounded border border-line bg-panel hover:border-brand-primary text-ink font-medium transition-all"
-                                      >
-                                        <FilePlus2 className="w-3 h-3" />
-                                        Rapor Yaz
-                                      </Link>
+                                      {reportBlocked ? (
+                                        <span className="inline-flex items-center gap-1 text-[11px] px-2 py-0.5 rounded border border-line bg-canvas text-ink-muted">
+                                          <Lock className="w-3 h-3" />
+                                          Kapalı
+                                        </span>
+                                      ) : (
+                                        <Link
+                                          href={reportHref}
+                                          className="opacity-0 group-hover/row:opacity-100 focus:opacity-100 inline-flex items-center gap-1 text-[11px] px-2 py-0.5 rounded border border-line bg-panel hover:border-brand-primary text-ink font-medium transition-all"
+                                        >
+                                          <FilePlus2 className="w-3 h-3" />
+                                          Rapor Yaz
+                                        </Link>
+                                      )}
                                     </>
                                   )}
 

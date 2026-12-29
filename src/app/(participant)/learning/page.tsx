@@ -1,6 +1,11 @@
 import { LearningChecklist } from "@/components/learning-checklist";
 import { ReportNudgeMascot } from "@/components/report-nudge-mascot";
+import {
+  SelfCritiqueLetter,
+  type OverdueTrackLetterItem,
+} from "@/components/self-critique-letter";
 import { requireUser } from "@/lib/auth";
+import { formatDateTimeTR, formatDateTR } from "@/lib/dates";
 import { prisma } from "@/lib/prisma";
 import {
   computeReportNudgeStatus,
@@ -8,11 +13,13 @@ import {
   safeLoadUserTrackSchedules,
   serializeTrackSchedule,
 } from "@/lib/schedule";
+import { safeLoadUserSelfCritiques } from "@/lib/self-critique";
+import { getUserDisplayName } from "@/lib/user-handle";
 
 export default async function LearningPage() {
   const user = await requireUser();
 
-  const [tracks, progressRows, trackOverrides, latestReport] =
+  const [tracks, progressRows, trackOverrides, selfCritiques, latestReport] =
     await Promise.all([
       prisma.learningTrack.findMany({
         include: {
@@ -26,6 +33,7 @@ export default async function LearningPage() {
         where: { userId: user.id },
       }),
       safeLoadUserTrackSchedules(user.id),
+      safeLoadUserSelfCritiques(user.id),
       prisma.report.findFirst({
         where: { userId: user.id },
         orderBy: { createdAt: "desc" },
@@ -50,6 +58,30 @@ export default async function LearningPage() {
     timeline.map((s) => [s.trackId, serializeTrackSchedule(s)]),
   );
   const progressByItem = new Map(progressRows.map((p) => [p.itemId, p.status]));
+  const critiqueByTrackId = new Map(selfCritiques.map((c) => [c.trackId, c]));
+
+  const overdueLetters: OverdueTrackLetterItem[] = timeline
+    .filter((t) => t.needsSelfCritique)
+    .map((t) => {
+      const existing = critiqueByTrackId.get(t.trackId);
+      return {
+        trackId: t.trackId,
+        trackTitle: t.title,
+        doneItems: t.doneItems,
+        totalItems: t.totalItems,
+        overdueDays: t.overdueDays,
+        deadlineLabel: t.deadlineAt ? formatDateTR(t.deadlineAt) : null,
+        existingLetter: existing
+          ? {
+              id: existing.id,
+              content: existing.content,
+              plan: existing.plan,
+              updatedAtLabel: formatDateTimeTR(existing.updatedAt),
+              readByAdmin: existing.readByAdmin,
+            }
+          : null,
+      };
+    });
 
   const viewTracks = tracks.map((track) => ({
     id: track.id,
@@ -73,9 +105,14 @@ export default async function LearningPage() {
           Eğitimlerim
         </h1>
         <p className="text-sm text-ink-muted mt-1">
-          Her eğitimin kendi süresi vardır ve sıradaki eğitimin süresi önceki tamamlandığında otomatik başlar.
+          Git & GitHub (7 + 2 gün ek süre) tamamlandığında Python (70 gün, modül zorluğuna göre kademeli hedefler) ve Computer Science Kitap (6 ay) parkurları birlikte başlar. Dersin son gününde rapor gönderimi kapalıdır.
         </p>
       </header>
+
+      <SelfCritiqueLetter
+        studentName={getUserDisplayName(user)}
+        items={overdueLetters}
+      />
 
       <ReportNudgeMascot nudge={nudge} variant="compact" />
 

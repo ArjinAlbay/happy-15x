@@ -12,17 +12,28 @@ import {
   Lock,
   Megaphone,
 } from "lucide-react";
+import { CuteStudyBuddy } from "@/components/cute-study-buddy";
 import { ProfileQuickForm } from "@/components/profile-quick-form";
 import { ReportNudgeMascot } from "@/components/report-nudge-mascot";
+import {
+  SelfCritiqueLetter,
+  type OverdueTrackLetterItem,
+} from "@/components/self-critique-letter";
 import { getAppProfile } from "@/config/profile";
 import { requireUser } from "@/lib/auth";
-import { formatDateTR, formatWeekRangeTR, getWeekStart } from "@/lib/dates";
+import {
+  formatDateTimeTR,
+  formatDateTR,
+  formatWeekRangeTR,
+  getWeekStart,
+} from "@/lib/dates";
 import { prisma } from "@/lib/prisma";
 import {
   computeReportNudgeStatus,
   computeUserTrackTimeline,
   safeLoadUserTrackSchedules,
 } from "@/lib/schedule";
+import { safeLoadUserSelfCritiques } from "@/lib/self-critique";
 import { getUserDisplayName } from "@/lib/user-handle";
 
 export default async function ParticipantDashboardPage() {
@@ -42,6 +53,7 @@ export default async function ParticipantDashboardPage() {
     tracks,
     userProgress,
     trackOverrides,
+    selfCritiques,
     latestReport,
     thisWeekReports,
     recentReports8w,
@@ -59,6 +71,7 @@ export default async function ParticipantDashboardPage() {
       select: { itemId: true, status: true, completedAt: true, updatedAt: true },
     }),
     safeLoadUserTrackSchedules(user.id),
+    safeLoadUserSelfCritiques(user.id),
     prisma.report.findFirst({
       where: { userId: user.id },
       orderBy: { createdAt: "desc" },
@@ -112,6 +125,34 @@ export default async function ParticipantDashboardPage() {
     userCreatedAt: user.createdAt,
     timeline,
   });
+
+  const critiqueByTrackId = new Map(selfCritiques.map((c) => [c.trackId, c]));
+  const overdueLetters: OverdueTrackLetterItem[] = timeline
+    .filter((t) => t.needsSelfCritique)
+    .map((t) => {
+      const existing = critiqueByTrackId.get(t.trackId);
+      return {
+        trackId: t.trackId,
+        trackTitle: t.title,
+        doneItems: t.doneItems,
+        totalItems: t.totalItems,
+        overdueDays: t.overdueDays,
+        deadlineLabel: t.deadlineAt ? formatDateTR(t.deadlineAt) : null,
+        existingLetter: existing
+          ? {
+              id: existing.id,
+              content: existing.content,
+              plan: existing.plan,
+              updatedAtLabel: formatDateTimeTR(existing.updatedAt),
+              readByAdmin: existing.readByAdmin,
+            }
+          : null,
+      };
+    });
+
+  const thisWeekCompleted = userProgress.filter(
+    (p) => p.completedAt && p.completedAt >= weekStart && p.completedAt < weekEnd,
+  ).length;
 
   const activeTrack =
     timeline.find(
@@ -198,6 +239,18 @@ export default async function ParticipantDashboardPage() {
           Rapor Yaz
         </Link>
       </header>
+
+      {/* Minimal sevimli çalışma arkadaşı */}
+      <CuteStudyBuddy
+        completedTotal={userProgress.length}
+        thisWeekCompleted={thisWeekCompleted}
+      />
+
+      {/* Süresi dolan tamamlanmamış eğitim varsa "Özeleştirini Yaz" mektubu */}
+      <SelfCritiqueLetter
+        studentName={getUserDisplayName(user)}
+        items={overdueLetters}
+      />
 
       {/* 2+ gündür rapor girilmediyse veya aktif süre aşıldıysa komik oyun karakteri */}
       <ReportNudgeMascot nudge={nudge} variant="full" />
@@ -313,7 +366,7 @@ export default async function ParticipantDashboardPage() {
               Eğitim Takvimim
             </h2>
             <p className="text-xs text-ink-muted mt-0.5">
-              Eğitim süreleri sırayla açılır: bir aşama tamamlandığında sıradaki eğitimin süresi başlar.
+              Git & GitHub (7 + 2 gün ek süre) bittiğinde Python (70 gün) ve Kitap (6 ay) birlikte açılır. Dersin son günü rapor gönderimi kapalıdır.
             </p>
           </div>
           <Link
@@ -325,7 +378,7 @@ export default async function ParticipantDashboardPage() {
         </div>
 
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-3.5">
-          {timeline.map((track, idx) => {
+          {timeline.map((track) => {
             const isGit = track.trackType === "GIT_GITHUB";
             const isPython = track.trackType === "PYTHON";
             const isLocked = track.state === "LOCKED";
@@ -352,7 +405,7 @@ export default async function ParticipantDashboardPage() {
                   <div className="flex items-start justify-between gap-2">
                     <div className="flex items-center gap-2 min-w-0">
                       <span className="w-6 h-6 rounded-md bg-panel border border-line text-xs font-mono font-semibold text-ink flex items-center justify-center shrink-0">
-                        {idx + 1}
+                        {track.phaseNumber}
                       </span>
                       {isGit ? (
                         <GitBranch className="w-4 h-4 text-ink shrink-0" />
@@ -370,6 +423,12 @@ export default async function ParticipantDashboardPage() {
                       {track.durationLabel}
                     </span>
                   </div>
+
+                  {track.isParallelPhase && (
+                    <div className="text-[10px] font-mono text-ink-muted">
+                      2. Aşama · Python & Kitap birlikte ilerler
+                    </div>
+                  )}
 
                   {/* Status Line */}
                   <div className="text-xs">
@@ -393,9 +452,24 @@ export default async function ParticipantDashboardPage() {
                       <span className="inline-flex items-center gap-1.5 text-status-alert font-semibold">
                         <AlertTriangle className="w-3.5 h-3.5 shrink-0" />
                         <span>
-                          Süre {track.overdueDays} gün aşıldı (Son:{" "}
+                          Süre {track.overdueDays} gün aşıldı · Rapor kapalı (
                           {formatDateTR(track.deadlineAt)})
                         </span>
+                      </span>
+                    ) : track.reportLockState === "LAST_DAY_LOCKED" ? (
+                      <span className="inline-flex items-center gap-1.5 text-status-wait font-semibold">
+                        <Lock className="w-3.5 h-3.5 shrink-0" />
+                        <span>
+                          Son gün · Rapor gönderimi kapalı (
+                          {formatDateTR(track.deadlineAt)})
+                        </span>
+                      </span>
+                    ) : track.reportLockState === "GRACE_PERIOD" ? (
+                      <span className="text-ink-muted">
+                        <strong className="text-ink">
+                          Ek süre: {Math.max(0, track.remainingDays ?? 0)} gün kaldı
+                        </strong>{" "}
+                        — Son: {formatDateTR(track.deadlineAt)}
                       </span>
                     ) : (
                       <span className="text-ink-muted">

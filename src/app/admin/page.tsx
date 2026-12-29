@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { ProgressStatus, Role, UserStatus } from "@prisma/client";
-import { AlertTriangle, CalendarClock, Clock } from "lucide-react";
+import { AlertTriangle, CalendarClock, Clock, Mail } from "lucide-react";
 import { AdminAnnouncementForm } from "@/components/admin-announcement-form";
 import { AdminQuickActions } from "@/components/admin-quick-actions";
 import { getAppProfile } from "@/config/profile";
@@ -11,6 +11,7 @@ import {
   computeUserTrackTimeline,
   safeLoadAllTrackSchedules,
 } from "@/lib/schedule";
+import { safeLoadAllSelfCritiques } from "@/lib/self-critique";
 import { buildWeeklySummary } from "@/lib/summary";
 import { getUserDisplayName, getUserHandle } from "@/lib/user-handle";
 
@@ -18,7 +19,7 @@ export default async function AdminDashboardPage() {
   const profile = getAppProfile();
   const githubSyncEnabled = profile.features.githubSync;
 
-  const [summary, announcement, tracks, participants, allOverrides] =
+  const [summary, announcement, tracks, participants, allOverrides, selfCritiques] =
     await Promise.all([
       buildWeeklySummary(),
       prisma.announcement.findFirst({
@@ -48,6 +49,7 @@ export default async function AdminDashboardPage() {
         },
       }),
       safeLoadAllTrackSchedules(),
+      safeLoadAllSelfCritiques(),
     ]);
 
   const overridesByUser = new Map<
@@ -289,6 +291,46 @@ export default async function AdminDashboardPage() {
                 </ul>
               )}
             </div>
+
+            {/* Özeleştiri mektupları */}
+            {selfCritiques.length > 0 && (
+              <div className="space-y-2 pt-3 border-t border-line/70">
+                <div className="flex items-center gap-1.5 text-xs font-medium text-ink-muted">
+                  <Mail className="w-3.5 h-3.5 text-status-alert" />
+                  <span>
+                    Özeleştiri mektupları ({selfCritiques.length})
+                  </span>
+                </div>
+                <ul className="space-y-1.5">
+                  {selfCritiques.slice(0, 6).map((sc) => (
+                    <li key={sc.id}>
+                      <Link
+                        href={`/admin/participants/${sc.user.id}`}
+                        className="flex items-center justify-between gap-2 rounded-lg bg-canvas border border-line hover:border-ink/35 px-3 py-2 text-xs transition-colors"
+                      >
+                        <span className="min-w-0 truncate text-ink">
+                          <strong className="font-semibold">
+                            {getUserDisplayName(sc.user)}
+                          </strong>{" "}
+                          <span className="text-ink-muted">
+                            — {sc.track.title}
+                          </span>
+                        </span>
+                        <span
+                          className={`font-mono text-[11px] shrink-0 ${
+                            sc.readByAdmin
+                              ? "text-status-ok"
+                              : "text-status-alert font-semibold"
+                          }`}
+                        >
+                          {sc.readByAdmin ? "Okundu" : "Yeni"}
+                        </span>
+                      </Link>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            )}
 
             {/* Destek / takıldığı nokta bildirenler */}
             <div className="space-y-2 pt-3 border-t border-line/70">

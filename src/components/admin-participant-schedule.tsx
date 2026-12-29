@@ -15,10 +15,10 @@ import {
 import type { SerializedTrackSchedule } from "@/lib/schedule";
 
 const DURATION_PRESETS = [
-  { label: "1 hafta", days: 7 },
+  { label: "7 + 2 gün", days: 9 },
   { label: "2 hafta", days: 14 },
-  { label: "1 ay", days: 30 },
-  { label: "4 ay", days: 120 },
+  { label: "70 gün (Python)", days: 70 },
+  { label: "6 ay (Kitap)", days: 180 },
 ];
 
 function toDateInputValue(iso: string | null): string {
@@ -124,7 +124,7 @@ export function AdminParticipantSchedule({
             Eğitim Takvimi & Süre Yönetimi
           </h2>
           <p className="text-xs text-ink-muted mt-0.5">
-            Varsayılan süreler sırayla işler (Git & GitHub: 1 hafta → Python: 1 ay → Kitap: 4 ay). İstersen bu katılımcı için özel süre veya başlangıç tarihi tanımlayabilirsin.
+            Varsayılan süreler: Git & GitHub (7 + 2 gün ek süre) bittiğinde Python (70 gün) ve Kitap (6 ay) birlikte başlar. İstersen bu katılımcı için özel süre veya başlangıç tarihi tanımlayabilirsin.
           </p>
         </div>
       </div>
@@ -142,7 +142,7 @@ export function AdminParticipantSchedule({
       )}
 
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-3.5">
-        {schedules.map((s, idx) => {
+        {schedules.map((s) => {
           const isEditing = editingTrackId === s.trackId;
           const isBusy = busyId === s.trackId;
           const isLocked = s.state === "LOCKED";
@@ -163,7 +163,8 @@ export function AdminParticipantSchedule({
               <div className="flex items-start justify-between gap-2">
                 <div className="min-w-0">
                   <div className="text-xs font-mono text-ink-muted">
-                    {idx + 1}. Aşama · {s.durationLabel}
+                    {s.phaseNumber}. Aşama
+                    {s.isParallelPhase ? " (Paralel)" : ""} · {s.durationLabel}
                     {(s.isCustomDuration || s.isCustomStart) && " (özel)"}
                   </div>
                   <h3 className="font-display text-sm font-semibold text-ink truncate mt-0.5">

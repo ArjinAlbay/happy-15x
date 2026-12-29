@@ -2,10 +2,11 @@ import Image from "next/image";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ProgressStatus } from "@prisma/client";
-import { ArrowLeft, Clock, ExternalLink } from "lucide-react";
+import { ArrowLeft, Clock, ExternalLink, Mail } from "lucide-react";
 import { AdminParticipantNote } from "@/components/admin-participant-note";
 import { AdminParticipantSchedule } from "@/components/admin-participant-schedule";
 import { MarkdownView } from "@/components/markdown-view";
+import { AdminSelfCritiqueReadButton } from "@/components/self-critique-letter";
 import { getAppProfile } from "@/config/profile";
 import { groupItemsByTitle } from "@/lib/curriculum-ui";
 import { formatDateTimeTR, formatDateTR, formatWeekRangeTR } from "@/lib/dates";
@@ -16,6 +17,7 @@ import {
   safeLoadUserTrackSchedules,
   serializeTrackSchedule,
 } from "@/lib/schedule";
+import { safeLoadUserSelfCritiques } from "@/lib/self-critique";
 import {
   getUserDisplayName,
   getUserHandle,
@@ -36,26 +38,33 @@ export default async function AdminParticipantDetailPage(props: {
   const profile = getAppProfile();
   const { githubSync, meetings } = profile.features;
 
-  const [participant, tracks, trackOverrides, githubEvents, meetingAttendances] =
-    await Promise.all([
-      prisma.user.findUnique({
-        where: { id },
-        include: {
-          team: true,
-          progress: true,
-          reports: {
-            orderBy: { createdAt: "desc" },
-            take: 30,
-          },
+  const [
+    participant,
+    tracks,
+    trackOverrides,
+    selfCritiques,
+    githubEvents,
+    meetingAttendances,
+  ] = await Promise.all([
+    prisma.user.findUnique({
+      where: { id },
+      include: {
+        team: true,
+        progress: true,
+        reports: {
+          orderBy: { createdAt: "desc" },
+          take: 30,
         },
-      }),
-      prisma.learningTrack.findMany({
-        include: {
-          items: { orderBy: [{ order: "asc" }, { createdAt: "asc" }] },
-        },
-        orderBy: { order: "asc" },
-      }),
-      safeLoadUserTrackSchedules(id),
+      },
+    }),
+    prisma.learningTrack.findMany({
+      include: {
+        items: { orderBy: [{ order: "asc" }, { createdAt: "asc" }] },
+      },
+      orderBy: { order: "asc" },
+    }),
+    safeLoadUserTrackSchedules(id),
+    safeLoadUserSelfCritiques(id),
       githubSync
         ? prisma.githubEvent.findMany({
             where: { userId: id },
@@ -191,6 +200,57 @@ export default async function AdminParticipantDetailPage(props: {
         userId={participant.id}
         schedules={timeline.map(serializeTrackSchedule)}
       />
+
+      {(selfCritiques.length > 0 ||
+        timeline.some((t) => t.needsSelfCritique)) && (
+        <section className="bg-panel border border-line rounded-xl p-5 space-y-4">
+          <div className="flex items-center gap-2">
+            <Mail className="w-4 h-4 text-status-alert" />
+            <h2 className="font-display text-base font-semibold text-ink">
+              Özeleştiri Mektupları ({selfCritiques.length})
+            </h2>
+          </div>
+
+          {selfCritiques.length === 0 ? (
+            <p className="text-xs text-ink-muted">
+              Süresi dolan tamamlanmamış eğitim için katılımcıya “Özeleştirini Yaz” mektubu iletildi; henüz yanıt yazılmadı.
+            </p>
+          ) : (
+            <div className="space-y-3">
+              {selfCritiques.map((letter) => (
+                <article
+                  key={letter.id}
+                  className="rounded-xl bg-canvas border border-line p-4 space-y-2.5"
+                >
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div>
+                      <h3 className="text-sm font-semibold text-ink">
+                        {letter.track.title}
+                      </h3>
+                      <span className="text-[11px] font-mono text-ink-muted">
+                        {formatDateTimeTR(letter.updatedAt)}
+                      </span>
+                    </div>
+                    <AdminSelfCritiqueReadButton
+                      id={letter.id}
+                      initialRead={letter.readByAdmin}
+                    />
+                  </div>
+                  <p className="text-sm text-ink whitespace-pre-wrap leading-relaxed">
+                    {letter.content}
+                  </p>
+                  {letter.plan && (
+                    <div className="pt-2 border-t border-line/70 text-xs text-ink-muted">
+                      <strong className="text-ink">Sonraki plan:</strong>{" "}
+                      {letter.plan}
+                    </div>
+                  )}
+                </article>
+              ))}
+            </div>
+          )}
+        </section>
+      )}
 
       <section className="grid grid-cols-1 lg:grid-cols-2 gap-6">
         {tracks.map((track) => {

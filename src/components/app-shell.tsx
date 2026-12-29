@@ -20,6 +20,7 @@ import {
   getUserHandle,
   getUserInitials,
 } from "@/lib/user-handle";
+import { LofiPlayer } from "./lofi-player";
 import { NavLink } from "./nav-link";
 import { ThemeToggle } from "./theme-toggle";
 
@@ -194,6 +195,8 @@ export function AppShell({ user, viewMode, children }: AppShellProps) {
         </div>
 
         <div>
+          <LofiPlayer />
+
           {isAdminUser && (
             <div className="px-3 pb-3">
               <a

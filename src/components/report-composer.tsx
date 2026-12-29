@@ -2,7 +2,17 @@
 
 import { useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
-import { Check, ExternalLink, Pencil, Trash2 } from "lucide-react";
+import {
+  AlertTriangle,
+  Check,
+  Clock,
+  ExternalLink,
+  Lock,
+  Pencil,
+  Sparkles,
+  Trash2,
+} from "lucide-react";
+import type { TrackReportLockState } from "@/lib/schedule";
 import { MarkdownView } from "./markdown-view";
 
 interface LearningOption {
@@ -11,6 +21,15 @@ interface LearningOption {
   groupTitle: string | null;
   trackTitle: string;
   completed: boolean;
+  locked?: boolean;
+  lockReason?: string | null;
+}
+
+interface TrackNotice {
+  trackId: string;
+  trackTitle: string;
+  lockState: TrackReportLockState;
+  message: string;
 }
 
 interface ReportItem {
@@ -34,6 +53,8 @@ export function ReportComposer({
   recentGithubHints,
   initialReports,
   linkPlaceholder = "https://...",
+  trackNotices = [],
+  generalReportBlockedMessage = null,
 }: {
   currentWeekLabel: string;
   initialSelectedItemId?: string;
@@ -41,10 +62,12 @@ export function ReportComposer({
   recentGithubHints: Array<{ title: string; url: string; eventType: string }>;
   initialReports: ReportItem[];
   linkPlaceholder?: string;
+  trackNotices?: TrackNotice[];
+  generalReportBlockedMessage?: string | null;
 }) {
   const router = useRouter();
   const preselectedOption = initialSelectedItemId
-    ? learningOptions.find((o) => o.id === initialSelectedItemId)
+    ? learningOptions.find((o) => o.id === initialSelectedItemId && !o.locked)
     : undefined;
 
   const [title, setTitle] = useState(
@@ -102,8 +125,22 @@ export function ReportComposer({
     }
   }
 
+  const selectedOption = selectedItemId
+    ? optionById.get(selectedItemId)
+    : undefined;
+  const activeBlockMessage = selectedOption?.locked
+    ? (selectedOption.lockReason ??
+      "Bu eğitim için rapor gönderimi şu an kapalıdır.")
+    : !selectedItemId && generalReportBlockedMessage
+      ? generalReportBlockedMessage
+      : null;
+
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
+    if (activeBlockMessage) {
+      setError(activeBlockMessage);
+      return;
+    }
     setSubmitting(true);
     setError(null);
     setSuccess(null);
@@ -137,8 +174,8 @@ export function ReportComposer({
         const completedCount = (data.completedItemIds ?? []).length;
         setSuccess(
           completedCount > 0
-            ? "Rapor kaydedildi ve seçili konu tamamlandı olarak işaretlendi."
-            : "Rapor kaydedildi.",
+            ? "Harika iş! Raporun kaydedildi ve seçili konu tamamlandı — çalışma fiden biraz daha büyüdü!"
+            : "Harika iş! Raporun kaydedildi.",
         );
         router.refresh();
       }
@@ -200,6 +237,36 @@ export function ReportComposer({
 
   return (
     <div className="space-y-8">
+      {trackNotices.length > 0 && (
+        <div className="space-y-2">
+          {trackNotices.map((notice) => {
+            const isGrace = notice.lockState === "GRACE_PERIOD";
+            const isLastDay = notice.lockState === "LAST_DAY_LOCKED";
+            return (
+              <div
+                key={notice.trackId}
+                className={`rounded-xl border px-4 py-3 text-xs sm:text-sm flex items-start gap-2.5 ${
+                  isGrace
+                    ? "bg-brand-primary/15 border-brand-primary/50 text-ink"
+                    : isLastDay
+                      ? "bg-status-wait/10 border-status-wait/40 text-ink"
+                      : "bg-status-alert/10 border-status-alert/40 text-status-alert"
+                }`}
+              >
+                {isGrace ? (
+                  <Clock className="w-4 h-4 shrink-0 mt-0.5" />
+                ) : isLastDay ? (
+                  <Lock className="w-4 h-4 shrink-0 mt-0.5 text-status-wait" />
+                ) : (
+                  <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5" />
+                )}
+                <span>{notice.message}</span>
+              </div>
+            );
+          })}
+        </div>
+      )}
+
       <form
         onSubmit={handleSubmit}
         className="bg-panel border border-line rounded-xl p-6 space-y-5"
@@ -226,11 +293,19 @@ export function ReportComposer({
             {groupedOptions.map(([trackTitle, items]) => (
               <optgroup key={trackTitle} label={trackTitle}>
                 {items.map((opt) => (
-                  <option key={opt.id} value={opt.id}>
-                    {opt.completed ? "✓ " : ""}
+                  <option
+                    key={opt.id}
+                    value={opt.id}
+                    disabled={Boolean(opt.locked)}
+                  >
+                    {opt.locked ? "🔒 " : opt.completed ? "✓ " : ""}
                     {opt.groupTitle ? `${opt.groupTitle} — ` : ""}
                     {opt.title}
-                    {opt.completed ? " (Tamamlandı)" : ""}
+                    {opt.locked
+                      ? " (Rapor kapalı)"
+                      : opt.completed
+                        ? " (Tamamlandı)"
+                        : ""}
                   </option>
                 ))}
               </optgroup>
@@ -315,23 +390,34 @@ export function ReportComposer({
           </label>
         </div>
 
-        {error && (
+        {activeBlockMessage && (
+          <div className="rounded-lg border border-status-alert/35 bg-status-alert/10 px-4 py-2.5 text-xs sm:text-sm text-status-alert flex items-center gap-2">
+            <Lock className="w-4 h-4 shrink-0" />
+            <span>{activeBlockMessage}</span>
+          </div>
+        )}
+        {error && !activeBlockMessage && (
           <div className="rounded-lg border border-status-alert/30 bg-status-alert/5 px-4 py-2.5 text-sm text-status-alert">
             {error}
           </div>
         )}
         {success && (
-          <div className="rounded-lg border border-status-ok/30 bg-status-ok/5 px-4 py-2.5 text-sm text-status-ok">
-            {success}
+          <div className="rounded-lg border border-status-ok/35 bg-status-ok/10 px-4 py-2.5 text-sm text-status-ok flex items-center gap-2">
+            <Sparkles className="w-4 h-4 shrink-0" />
+            <span>{success}</span>
           </div>
         )}
 
         <button
           type="submit"
-          disabled={submitting}
+          disabled={submitting || Boolean(activeBlockMessage)}
           className="rounded-lg bg-brand-yellow hover:bg-brand-yellowHover text-brand-ink font-semibold text-sm px-5 py-2.5 border border-ink/15 disabled:opacity-50 transition-colors"
         >
-          {submitting ? "Gönderiliyor..." : "Raporu Kaydet"}
+          {submitting
+            ? "Gönderiliyor..."
+            : activeBlockMessage
+              ? "Rapor Gönderimi Kapalı"
+              : "Raporu Kaydet"}
         </button>
       </form>
 

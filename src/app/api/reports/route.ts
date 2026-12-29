@@ -4,6 +4,11 @@ import { z } from "zod";
 import { requireApiUser } from "@/lib/api-auth";
 import { getWeekStart, parseWeekStart } from "@/lib/dates";
 import { prisma } from "@/lib/prisma";
+import {
+  computeUserTrackTimeline,
+  isTrackReportBlocked,
+  safeLoadUserTrackSchedules,
+} from "@/lib/schedule";
 import { detectPossibleSecrets } from "@/lib/secrets-check";
 
 const createReportSchema = z.object({
@@ -107,12 +112,76 @@ export async function POST(req: NextRequest) {
     requestedIds.length > 0
       ? await prisma.learningItem.findMany({
           where: { id: { in: requestedIds } },
-          select: { id: true },
+          select: { id: true, trackId: true },
         })
       : [];
   const validItemIds = validItems.map((i) => i.id);
 
   const now = new Date();
+
+  // Katılımcılar için süre dolumu ve dersin son günü rapor gönderme kilidi
+  if (user.role === Role.PARTICIPANT) {
+    const [tracks, userProgress, trackOverrides] = await Promise.all([
+      prisma.learningTrack.findMany({
+        include: { items: { select: { id: true } } },
+        orderBy: { order: "asc" },
+      }),
+      prisma.learningProgress.findMany({
+        where: { userId: user.id, status: ProgressStatus.COMPLETED },
+        select: { itemId: true, status: true, completedAt: true, updatedAt: true },
+      }),
+      safeLoadUserTrackSchedules(user.id),
+    ]);
+
+    const timeline = computeUserTrackTimeline({
+      userCreatedAt: user.createdAt,
+      tracks,
+      progress: userProgress,
+      overrides: trackOverrides,
+      now,
+    });
+    const scheduleByTrackId = new Map(timeline.map((s) => [s.trackId, s]));
+
+    if (validItems.length > 0) {
+      for (const item of validItems) {
+        const trackSchedule = scheduleByTrackId.get(item.trackId);
+        if (
+          trackSchedule &&
+          isTrackReportBlocked(trackSchedule.reportLockState)
+        ) {
+          return NextResponse.json(
+            {
+              error:
+                trackSchedule.reportLockMessage ??
+                "Bu eğitim için rapor gönderimi şu an kapalıdır.",
+            },
+            { status: 403 },
+          );
+        }
+      }
+    } else {
+      // Konu seçilmemiş genel rapor: açık/başlamış ve tamamlanmamış tüm parkurlar kilitliyse engelle
+      const activeIncompleteTracks = timeline.filter(
+        (t) => !t.isCompleted && t.state !== "LOCKED",
+      );
+      if (
+        activeIncompleteTracks.length > 0 &&
+        activeIncompleteTracks.every((t) =>
+          isTrackReportBlocked(t.reportLockState),
+        )
+      ) {
+        const blockingTrack = activeIncompleteTracks[0];
+        return NextResponse.json(
+          {
+            error:
+              blockingTrack.reportLockMessage ??
+              "Aktif eğitimin rapor gönderim penceresi kapalıdır.",
+          },
+          { status: 403 },
+        );
+      }
+    }
+  }
 
   const report = await prisma.$transaction(async (tx) => {
     const created = await tx.report.create({
