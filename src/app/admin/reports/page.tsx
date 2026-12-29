@@ -24,7 +24,6 @@ export default async function AdminReportsPage() {
         },
       },
       orderBy: [{ createdAt: "desc" }],
-      take: 150,
     }),
     prisma.team.findMany({
       select: { id: true, name: true },

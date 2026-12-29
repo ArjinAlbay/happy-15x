@@ -10,6 +10,7 @@ import {
   Check,
   CheckCircle2,
   ChevronDown,
+  ChevronLeft,
   ChevronRight,
   ExternalLink,
   Layers,
@@ -49,6 +50,23 @@ interface TeamOption {
 
 type StatusTab = "SUBMITTED" | "REVIEWED" | "ALL";
 
+const GROUP_PAGE_SIZE_OPTIONS = [5, 10, 20] as const;
+const FLAT_PAGE_SIZE_OPTIONS = [25, 50, 100] as const;
+
+function getPageNumbers(current: number, total: number): Array<number | "..."> {
+  if (total <= 7) {
+    return Array.from({ length: total }, (_, i) => i + 1);
+  }
+  const pages: Array<number | "..."> = [1];
+  const start = Math.max(2, current - 1);
+  const end = Math.min(total - 1, current + 1);
+  if (start > 2) pages.push("...");
+  for (let p = start; p <= end; p++) pages.push(p);
+  if (end < total - 1) pages.push("...");
+  pages.push(total);
+  return pages;
+}
+
 function formatNowLabelTR(): string {
   return new Intl.DateTimeFormat("tr-TR", {
     day: "numeric",
@@ -72,7 +90,13 @@ export function AdminReportsClient({
   );
   const [query, setQuery] = useState("");
   const [teamFilter, setTeamFilter] = useState<string>("ALL");
-  const [groupByAuthor, setGroupByAuthor] = useState(false);
+  const [groupByAuthor, setGroupByAuthor] = useState(true);
+  const [page, setPage] = useState(1);
+  const [groupPageSize, setGroupPageSize] = useState<number>(5);
+  const [flatPageSize, setFlatPageSize] = useState<number>(25);
+  const [collapsedAuthors, setCollapsedAuthors] = useState<
+    Record<string, boolean>
+  >({});
   const [expandedIds, setExpandedIds] = useState<Record<string, boolean>>({});
 
   const [notes, setNotes] = useState<Record<string, string>>(() => {
@@ -133,7 +157,8 @@ export function AdminReportsClient({
         r.authorName.toLowerCase().includes(q) ||
         r.authorHandle.toLowerCase().includes(q) ||
         (r.teamName ?? "").toLowerCase().includes(q) ||
-        (r.blockers ?? "").toLowerCase().includes(q)
+        (r.blockers ?? "").toLowerCase().includes(q) ||
+        r.completedItemLabels.some((lbl) => lbl.toLowerCase().includes(q))
       );
     });
   }, [items, filter, teamFilter, query]);
@@ -170,6 +195,34 @@ export function AdminReportsClient({
     }
     return Array.from(map.values());
   }, [groupByAuthor, visible]);
+
+  const activePageSize = groupByAuthor ? groupPageSize : flatPageSize;
+  const totalUnitCount = groupByAuthor ? groupedByAuthor.length : visible.length;
+  const totalPages = Math.max(1, Math.ceil(totalUnitCount / activePageSize));
+  const currentPage = Math.min(page, totalPages);
+  const rangeStart =
+    totalUnitCount === 0 ? 0 : (currentPage - 1) * activePageSize + 1;
+  const rangeEnd = Math.min(totalUnitCount, currentPage * activePageSize);
+
+  const pagedGroups = useMemo(() => {
+    if (!groupByAuthor) return [];
+    const start = (currentPage - 1) * groupPageSize;
+    return groupedByAuthor.slice(start, start + groupPageSize);
+  }, [groupByAuthor, groupedByAuthor, currentPage, groupPageSize]);
+
+  const pagedFlatReports = useMemo(() => {
+    if (groupByAuthor) return [];
+    const start = (currentPage - 1) * flatPageSize;
+    return visible.slice(start, start + flatPageSize);
+  }, [groupByAuthor, visible, currentPage, flatPageSize]);
+
+  useEffect(() => {
+    setPage(1);
+  }, [filter, teamFilter, query, groupByAuthor, groupPageSize, flatPageSize]);
+
+  function toggleAuthorGroup(authorId: string) {
+    setCollapsedAuthors((cur) => ({ ...cur, [authorId]: !cur[authorId] }));
+  }
 
   function toggleRow(id: string) {
     setExpandedIds((cur) => ({ ...cur, [id]: !cur[id] }));
@@ -666,7 +719,7 @@ export function AdminReportsClient({
               type="text"
               value={query}
               onChange={(e) => setQuery(e.target.value)}
-              placeholder="Başlık, içerik, katılımcı veya takım ara..."
+              placeholder="Başlık, içerik, konu, katılımcı veya takım ara..."
               className="w-full rounded-lg border border-line bg-panel pl-9 pr-8 py-1.5 text-sm text-ink placeholder:text-ink-muted/70"
             />
             {query && (
@@ -798,51 +851,78 @@ export function AdminReportsClient({
         </div>
       ) : groupByAuthor ? (
         <div className="space-y-4">
-          {groupedByAuthor.map((group) => (
-            <section
-              key={group.authorId}
-              className="bg-panel border border-line rounded-xl overflow-hidden"
-            >
-              <div className="px-4 py-2.5 bg-canvas/60 border-b border-line flex items-center justify-between gap-3">
-                <Link
-                  href={`/admin/participants/${group.authorId}`}
-                  className="inline-flex items-center gap-2.5 min-w-0 group"
+          {pagedGroups.map((group) => {
+            const isCollapsed = Boolean(collapsedAuthors[group.authorId]);
+            return (
+              <section
+                key={group.authorId}
+                className="bg-panel border border-line rounded-xl overflow-hidden"
+              >
+                <div
+                  role="button"
+                  tabIndex={0}
+                  aria-expanded={!isCollapsed}
+                  onClick={() => toggleAuthorGroup(group.authorId)}
+                  onKeyDown={(e) => {
+                    if (e.key === "Enter" || e.key === " ") {
+                      e.preventDefault();
+                      toggleAuthorGroup(group.authorId);
+                    }
+                  }}
+                  className="px-4 py-2.5 bg-canvas/60 border-b border-line flex items-center justify-between gap-3 cursor-pointer hover:bg-canvas transition-colors"
                 >
-                  {group.authorAvatarUrl ? (
-                    <Image
-                      src={group.authorAvatarUrl}
-                      alt={group.authorHandle}
-                      width={26}
-                      height={26}
-                      className="w-6 h-6 rounded-full object-cover border border-line shrink-0"
-                    />
-                  ) : (
-                    <span className="w-6 h-6 rounded-full bg-brand-primary/15 border border-brand-primary/35 text-ink text-[10px] font-display font-semibold flex items-center justify-center shrink-0">
-                      {group.authorInitials}
+                  <div className="inline-flex items-center gap-2.5 min-w-0">
+                    <span className="text-ink-muted flex items-center justify-center w-4 h-4 shrink-0">
+                      {isCollapsed ? (
+                        <ChevronRight className="w-4 h-4" />
+                      ) : (
+                        <ChevronDown className="w-4 h-4 text-ink" />
+                      )}
                     </span>
-                  )}
-                  <span className="text-sm font-semibold text-ink group-hover:underline truncate">
-                    {group.authorName}
+                    <Link
+                      href={`/admin/participants/${group.authorId}`}
+                      onClick={(e) => e.stopPropagation()}
+                      className="inline-flex items-center gap-2.5 min-w-0 group"
+                    >
+                      {group.authorAvatarUrl ? (
+                        <Image
+                          src={group.authorAvatarUrl}
+                          alt={group.authorHandle}
+                          width={26}
+                          height={26}
+                          className="w-6 h-6 rounded-full object-cover border border-line shrink-0"
+                        />
+                      ) : (
+                        <span className="w-6 h-6 rounded-full bg-brand-primary/15 border border-brand-primary/35 text-ink text-[10px] font-display font-semibold flex items-center justify-center shrink-0">
+                          {group.authorInitials}
+                        </span>
+                      )}
+                      <span className="text-sm font-semibold text-ink group-hover:underline truncate">
+                        {group.authorName}
+                      </span>
+                      <span className="text-xs font-mono text-ink-muted hidden sm:inline">
+                        @{group.authorHandle}
+                      </span>
+                      {group.teamName && (
+                        <span className="text-xs text-ink-muted hidden sm:inline">
+                          — {group.teamName}
+                        </span>
+                      )}
+                    </Link>
+                  </div>
+                  <span className="text-xs font-mono text-ink-muted shrink-0">
+                    {group.reports.length} rapor
                   </span>
-                  <span className="text-xs font-mono text-ink-muted hidden sm:inline">
-                    @{group.authorHandle}
-                  </span>
-                  {group.teamName && (
-                    <span className="text-xs text-ink-muted hidden sm:inline">
-                      — {group.teamName}
-                    </span>
-                  )}
-                </Link>
-                <span className="text-xs font-mono text-ink-muted shrink-0">
-                  {group.reports.length} rapor
-                </span>
-              </div>
+                </div>
 
-              <div className="divide-y divide-line">
-                {group.reports.map((r) => renderReportRow(r, true))}
-              </div>
-            </section>
-          ))}
+                {!isCollapsed && (
+                  <div className="divide-y divide-line">
+                    {group.reports.map((r) => renderReportRow(r, true))}
+                  </div>
+                )}
+              </section>
+            );
+          })}
         </div>
       ) : (
         <div className="bg-panel border border-line rounded-xl overflow-hidden">
@@ -857,8 +937,95 @@ export function AdminReportsClient({
           </div>
 
           <div className="divide-y divide-line">
-            {visible.map((r) => renderReportRow(r, false))}
+            {pagedFlatReports.map((r) => renderReportRow(r, false))}
           </div>
+        </div>
+      )}
+
+      {/* Pagination Bar */}
+      {visible.length > 0 && (
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pt-1 text-xs text-ink-muted">
+          <div className="flex flex-wrap items-center gap-3">
+            <span className="font-mono">
+              {groupByAuthor
+                ? `${rangeStart}–${rangeEnd} / ${totalUnitCount} katılımcı (${visible.length} rapor)`
+                : `${rangeStart}–${rangeEnd} / ${totalUnitCount} rapor`}
+            </span>
+            <label className="inline-flex items-center gap-1.5">
+              <span>Sayfa başı:</span>
+              <select
+                value={activePageSize}
+                onChange={(e) => {
+                  const val = Number(e.target.value);
+                  if (groupByAuthor) setGroupPageSize(val);
+                  else setFlatPageSize(val);
+                }}
+                aria-label="Sayfa başına gösterim sayısı"
+                className="rounded-md border border-line bg-panel px-2 py-1 text-xs font-mono text-ink"
+              >
+                {(groupByAuthor
+                  ? GROUP_PAGE_SIZE_OPTIONS
+                  : FLAT_PAGE_SIZE_OPTIONS
+                ).map((opt) => (
+                  <option key={opt} value={opt}>
+                    {opt} {groupByAuthor ? "kişi" : "rapor"}
+                  </option>
+                ))}
+              </select>
+            </label>
+          </div>
+
+          {totalPages > 1 && (
+            <nav
+              aria-label="Sayfalama"
+              className="flex flex-wrap items-center gap-1"
+            >
+              <button
+                type="button"
+                disabled={currentPage <= 1}
+                onClick={() => setPage(Math.max(1, currentPage - 1))}
+                className="inline-flex items-center gap-1 rounded-md border border-line bg-panel hover:border-ink/30 px-2.5 py-1 text-xs font-medium text-ink disabled:opacity-40 disabled:pointer-events-none transition-colors"
+              >
+                <ChevronLeft className="w-3.5 h-3.5" />
+                <span>Önceki</span>
+              </button>
+
+              {getPageNumbers(currentPage, totalPages).map((entry, idx) =>
+                entry === "..." ? (
+                  <span
+                    key={`ellipsis-${idx}`}
+                    className="px-1.5 text-ink-muted select-none"
+                  >
+                    …
+                  </span>
+                ) : (
+                  <button
+                    key={entry}
+                    type="button"
+                    aria-current={entry === currentPage ? "page" : undefined}
+                    onClick={() => setPage(entry)}
+                    className={`min-w-7 rounded-md border px-2 py-1 text-xs font-mono transition-colors ${
+                      entry === currentPage
+                        ? "bg-brand-primary border-ink/15 text-brand-ink font-semibold"
+                        : "bg-panel border-line text-ink hover:border-ink/30"
+                    }`}
+                  >
+                    {entry}
+                  </button>
+                ),
+              )}
+
+              <button
+                type="button"
+                disabled={currentPage >= totalPages}
+                onClick={() => setPage(Math.min(totalPages, currentPage + 1))}
+                className="inline-flex items-center gap-1 rounded-md border border-line bg-panel hover:border-ink/30 px-2.5 py-1 text-xs font-medium text-ink disabled:opacity-40 disabled:pointer-events-none transition-colors"
+              >
+                <span>Sonraki</span>
+                <ChevronRight className="w-3.5 h-3.5" />
+              </button>
+            </nav>
+          )}
         </div>
       )}
     </div>
