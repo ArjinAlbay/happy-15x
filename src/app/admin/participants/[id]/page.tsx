@@ -53,7 +53,6 @@ export default async function AdminParticipantDetailPage(props: {
         progress: true,
         reports: {
           orderBy: { createdAt: "desc" },
-          take: 30,
         },
       },
     }),

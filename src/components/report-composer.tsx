@@ -1,16 +1,20 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import {
   AlertTriangle,
   Check,
+  ChevronLeft,
+  ChevronRight,
   Clock,
   ExternalLink,
   Lock,
   Pencil,
+  Search,
   Sparkles,
   Trash2,
+  X,
 } from "lucide-react";
 import type { TrackReportLockState } from "@/lib/schedule";
 import { MarkdownView } from "./markdown-view";
@@ -44,6 +48,22 @@ interface ReportItem {
   adminNote: string | null;
   status: "SUBMITTED" | "REVIEWED";
   createdAtLabel: string;
+}
+
+const PAST_PAGE_SIZE_OPTIONS = [10, 20, 50] as const;
+
+function getPageNumbers(current: number, total: number): Array<number | "..."> {
+  if (total <= 7) {
+    return Array.from({ length: total }, (_, i) => i + 1);
+  }
+  const pages: Array<number | "..."> = [1];
+  const start = Math.max(2, current - 1);
+  const end = Math.min(total - 1, current + 1);
+  if (start > 2) pages.push("...");
+  for (let p = start; p <= end; p++) pages.push(p);
+  if (end < total - 1) pages.push("...");
+  pages.push(total);
+  return pages;
 }
 
 export function ReportComposer({
@@ -93,6 +113,52 @@ export function ReportComposer({
   const [editBlockers, setEditBlockers] = useState("");
   const [editSaving, setEditSaving] = useState(false);
   const [editError, setEditError] = useState<string | null>(null);
+
+  // Geçmiş raporlar arama, filtre ve sayfalama
+  const [historyQuery, setHistoryQuery] = useState("");
+  const [historyStatus, setHistoryStatus] = useState<
+    "ALL" | "SUBMITTED" | "REVIEWED"
+  >("ALL");
+  const [historyPage, setHistoryPage] = useState(1);
+  const [historyPageSize, setHistoryPageSize] = useState<number>(10);
+
+  const filteredReports = useMemo(() => {
+    const q = historyQuery.trim().toLowerCase();
+    return initialReports.filter((r) => {
+      if (historyStatus !== "ALL" && r.status !== historyStatus) return false;
+      if (!q) return true;
+      return (
+        r.title.toLowerCase().includes(q) ||
+        r.content.toLowerCase().includes(q) ||
+        r.weekLabel.toLowerCase().includes(q) ||
+        (r.blockers ?? "").toLowerCase().includes(q) ||
+        (r.adminNote ?? "").toLowerCase().includes(q) ||
+        r.completedItemLabels.some((lbl) => lbl.toLowerCase().includes(q))
+      );
+    });
+  }, [initialReports, historyQuery, historyStatus]);
+
+  const totalHistoryPages = Math.max(
+    1,
+    Math.ceil(filteredReports.length / historyPageSize),
+  );
+  const currentHistoryPage = Math.min(historyPage, totalHistoryPages);
+  const historyRangeStart =
+    filteredReports.length === 0
+      ? 0
+      : (currentHistoryPage - 1) * historyPageSize + 1;
+  const historyRangeEnd = Math.min(
+    filteredReports.length,
+    currentHistoryPage * historyPageSize,
+  );
+  const pagedReports = useMemo(() => {
+    const start = (currentHistoryPage - 1) * historyPageSize;
+    return filteredReports.slice(start, start + historyPageSize);
+  }, [filteredReports, currentHistoryPage, historyPageSize]);
+
+  useEffect(() => {
+    setHistoryPage(1);
+  }, [historyQuery, historyStatus, historyPageSize]);
 
   const optionById = useMemo(
     () => new Map(learningOptions.map((o) => [o.id, o])),
@@ -171,6 +237,7 @@ export function ReportComposer({
         setLinksText("");
         setBlockers("");
         setSelectedItemId("");
+        setHistoryPage(1);
         const completedCount = (data.completedItemIds ?? []).length;
         setSuccess(
           completedCount > 0
@@ -422,17 +489,74 @@ export function ReportComposer({
       </form>
 
       <section className="space-y-4">
-        <h2 className="font-display text-lg font-semibold text-ink">
-          Geçmiş Raporların ({initialReports.length})
-        </h2>
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
+          <h2 className="font-display text-lg font-semibold text-ink">
+            Geçmiş Raporların ({initialReports.length})
+          </h2>
+
+          {initialReports.length > 0 && (
+            <div className="flex flex-wrap items-center gap-2">
+              <div className="relative flex-1 sm:w-56">
+                <Search className="w-3.5 h-3.5 text-ink-muted absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                <input
+                  type="text"
+                  value={historyQuery}
+                  onChange={(e) => setHistoryQuery(e.target.value)}
+                  placeholder="Rapor veya konu ara..."
+                  className="w-full rounded-lg border border-line bg-panel pl-8 pr-7 py-1.5 text-xs text-ink placeholder:text-ink-muted/70"
+                />
+                {historyQuery && (
+                  <button
+                    type="button"
+                    onClick={() => setHistoryQuery("")}
+                    aria-label="Aramayı temizle"
+                    className="p-1 text-ink-muted hover:text-ink absolute right-1 top-1/2 -translate-y-1/2"
+                  >
+                    <X className="w-3 h-3" />
+                  </button>
+                )}
+              </div>
+
+              <select
+                value={historyStatus}
+                onChange={(e) =>
+                  setHistoryStatus(
+                    e.target.value as "ALL" | "SUBMITTED" | "REVIEWED",
+                  )
+                }
+                aria-label="Rapor durumuna göre filtrele"
+                className="rounded-lg border border-line bg-panel px-2.5 py-1.5 text-xs text-ink"
+              >
+                <option value="ALL">Tümü</option>
+                <option value="SUBMITTED">Gönderildi</option>
+                <option value="REVIEWED">İncelendi</option>
+              </select>
+            </div>
+          )}
+        </div>
 
         {initialReports.length === 0 ? (
           <div className="bg-panel border border-line rounded-xl p-6 text-sm text-ink-muted">
             Henüz rapor eklemedin. Yukarıdan ilk raporunu paylaşabilirsin.
           </div>
+        ) : filteredReports.length === 0 ? (
+          <div className="bg-panel border border-line rounded-xl p-6 text-sm text-ink-muted flex flex-wrap items-center justify-between gap-2">
+            <span>Arama veya filtreyle eşleşen rapor bulunamadı.</span>
+            <button
+              type="button"
+              onClick={() => {
+                setHistoryQuery("");
+                setHistoryStatus("ALL");
+              }}
+              className="text-xs font-medium text-ink underline underline-offset-4"
+            >
+              Filtreleri temizle
+            </button>
+          </div>
         ) : (
-          <div className="space-y-3">
-            {initialReports.map((report) => {
+          <>
+            <div className="space-y-3">
+              {pagedReports.map((report) => {
               const isEditing = editingId === report.id;
 
               return (
@@ -589,7 +713,93 @@ export function ReportComposer({
                 </article>
               );
             })}
-          </div>
+            </div>
+
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pt-1 text-xs text-ink-muted">
+              <div className="flex flex-wrap items-center gap-3">
+                <span className="font-mono">
+                  {historyRangeStart}–{historyRangeEnd} /{" "}
+                  {filteredReports.length} rapor
+                </span>
+                <label className="inline-flex items-center gap-1.5">
+                  <span>Sayfa başı:</span>
+                  <select
+                    value={historyPageSize}
+                    onChange={(e) => setHistoryPageSize(Number(e.target.value))}
+                    aria-label="Sayfa başına rapor sayısı"
+                    className="rounded-md border border-line bg-panel px-2 py-1 text-xs font-mono text-ink"
+                  >
+                    {PAST_PAGE_SIZE_OPTIONS.map((opt) => (
+                      <option key={opt} value={opt}>
+                        {opt} rapor
+                      </option>
+                    ))}
+                  </select>
+                </label>
+              </div>
+
+              {totalHistoryPages > 1 && (
+                <nav
+                  aria-label="Geçmiş raporlar sayfalama"
+                  className="flex flex-wrap items-center gap-1"
+                >
+                  <button
+                    type="button"
+                    disabled={currentHistoryPage <= 1}
+                    onClick={() =>
+                      setHistoryPage(Math.max(1, currentHistoryPage - 1))
+                    }
+                    className="inline-flex items-center gap-1 rounded-md border border-line bg-panel hover:border-ink/30 px-2.5 py-1 text-xs font-medium text-ink disabled:opacity-40 disabled:pointer-events-none transition-colors"
+                  >
+                    <ChevronLeft className="w-3.5 h-3.5" />
+                    <span>Önceki</span>
+                  </button>
+
+                  {getPageNumbers(currentHistoryPage, totalHistoryPages).map(
+                    (entry, idx) =>
+                      entry === "..." ? (
+                        <span
+                          key={`ellipsis-${idx}`}
+                          className="px-1.5 text-ink-muted select-none"
+                        >
+                          …
+                        </span>
+                      ) : (
+                        <button
+                          key={entry}
+                          type="button"
+                          aria-current={
+                            entry === currentHistoryPage ? "page" : undefined
+                          }
+                          onClick={() => setHistoryPage(entry)}
+                          className={`min-w-7 rounded-md border px-2 py-1 text-xs font-mono transition-colors ${
+                            entry === currentHistoryPage
+                              ? "bg-brand-primary border-ink/15 text-brand-ink font-semibold"
+                              : "bg-panel border-line text-ink hover:border-ink/30"
+                          }`}
+                        >
+                          {entry}
+                        </button>
+                      ),
+                  )}
+
+                  <button
+                    type="button"
+                    disabled={currentHistoryPage >= totalHistoryPages}
+                    onClick={() =>
+                      setHistoryPage(
+                        Math.min(totalHistoryPages, currentHistoryPage + 1),
+                      )
+                    }
+                    className="inline-flex items-center gap-1 rounded-md border border-line bg-panel hover:border-ink/30 px-2.5 py-1 text-xs font-medium text-ink disabled:opacity-40 disabled:pointer-events-none transition-colors"
+                  >
+                    <span>Sonraki</span>
+                    <ChevronRight className="w-3.5 h-3.5" />
+                  </button>
+                </nav>
+              )}
+            </div>
+          </>
         )}
       </section>
     </div>

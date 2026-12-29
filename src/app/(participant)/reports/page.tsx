@@ -22,6 +22,8 @@ import {
 import { safeLoadUserSelfCritiques } from "@/lib/self-critique";
 import { getUserDisplayName } from "@/lib/user-handle";
 
+export const dynamic = "force-dynamic";
+
 export default async function ReportsPage(props: {
   searchParams: Promise<{ item?: string }>;
 }) {
@@ -65,8 +67,7 @@ export default async function ReportsPage(props: {
       : Promise.resolve([]),
     prisma.report.findMany({
       where: { userId: user.id },
-      orderBy: [{ weekStart: "desc" }, { createdAt: "desc" }],
-      take: 40,
+      orderBy: [{ createdAt: "desc" }],
     }),
   ]);
 
