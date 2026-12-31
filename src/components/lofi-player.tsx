@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 import {
   Headphones,
   Pause,
@@ -47,87 +47,123 @@ const LOFI_STATIONS: LofiStation[] = [
 const STORAGE_KEY_STATION = "focus-lofi-station-v1";
 const STORAGE_KEY_VOLUME = "focus-lofi-volume-v1";
 
-export function LofiPlayer() {
-  const audioRef = useRef<HTMLAudioElement | null>(null);
-  const [stationIdx, setStationIdx] = useState(0);
-  const [playing, setPlaying] = useState(false);
-  const [loading, setLoading] = useState(false);
-  const [muted, setMuted] = useState(false);
-  const [volume, setVolume] = useState(0.45);
-  const [error, setError] = useState<string | null>(null);
+interface LofiState {
+  stationIdx: number;
+  playing: boolean;
+  loading: boolean;
+  muted: boolean;
+  volume: number;
+  error: string | null;
+  initializedFromStorage: boolean;
+}
 
-  const station = LOFI_STATIONS[stationIdx] ?? LOFI_STATIONS[0];
+type LofiListener = (state: LofiState) => void;
 
-  useEffect(() => {
-    try {
-      const savedStation = localStorage.getItem(STORAGE_KEY_STATION);
-      if (savedStation) {
-        const idx = LOFI_STATIONS.findIndex((s) => s.id === savedStation);
-        if (idx >= 0) setStationIdx(idx);
-      }
-      const savedVol = Number(localStorage.getItem(STORAGE_KEY_VOLUME));
-      if (!Number.isNaN(savedVol) && savedVol >= 0 && savedVol <= 1) {
-        setVolume(savedVol);
-      }
-    } catch {
-      // localStorage erişilemiyorsa varsayılanla devam et
+interface LofiStore {
+  getSnapshot(): LofiState;
+  subscribe(listener: LofiListener): () => void;
+  initFromStorage(): void;
+  startStream(url: string): Promise<void>;
+  togglePlay(): Promise<void>;
+  nextStation(): Promise<void>;
+  setMuted(muted: boolean): void;
+  handleVolumeChange(val: number): void;
+}
+
+const DEFAULT_STATE: LofiState = {
+  stationIdx: 0,
+  playing: false,
+  loading: false,
+  muted: false,
+  volume: 0.45,
+  error: null,
+  initializedFromStorage: false,
+};
+
+function createLofiStore(): LofiStore {
+  const audio = new Audio();
+  audio.preload = "none";
+
+  let state: LofiState = { ...DEFAULT_STATE };
+  const listeners = new Set<LofiListener>();
+
+  function setState(patch: Partial<LofiState>) {
+    state = { ...state, ...patch };
+    for (const listener of listeners) {
+      listener(state);
     }
-  }, []);
+  }
 
-  useEffect(() => {
-    const audio = audioRef.current;
-    if (!audio) return;
-    audio.volume = muted ? 0 : volume;
-  }, [volume, muted]);
+  audio.addEventListener("playing", () => {
+    setState({ playing: true, loading: false, error: null });
+  });
+  audio.addEventListener("pause", () => {
+    setState({ playing: false });
+  });
+  audio.addEventListener("waiting", () => {
+    setState({ loading: true });
+  });
+  audio.addEventListener("canplay", () => {
+    setState({ loading: false });
+  });
+  audio.addEventListener("error", () => {
+    setState({
+      playing: false,
+      loading: false,
+      error: "Akışa bağlanılamadı.",
+    });
+  });
 
   async function startStream(targetUrl: string) {
-    const audio = audioRef.current;
-    if (!audio) return;
-    setError(null);
-    setLoading(true);
+    setState({ error: null, loading: true });
     try {
       if (audio.src !== targetUrl) {
         audio.src = targetUrl;
       }
-      audio.volume = muted ? 0 : volume;
+      audio.volume = state.muted ? 0 : state.volume;
       await audio.play();
-      setPlaying(true);
+      setState({ playing: true, loading: false });
     } catch {
-      setPlaying(false);
-      setError("Yayın başlatılamadı, tekrar dene.");
-    } finally {
-      setLoading(false);
+      setState({
+        playing: false,
+        loading: false,
+        error: "Yayın başlatılamadı, tekrar dene.",
+      });
     }
   }
 
   async function togglePlay() {
-    const audio = audioRef.current;
-    if (!audio) return;
-    if (playing) {
+    if (state.playing) {
       audio.pause();
-      setPlaying(false);
-      setLoading(false);
+      setState({ playing: false, loading: false });
       return;
     }
+    const station = LOFI_STATIONS[state.stationIdx] ?? LOFI_STATIONS[0];
     await startStream(station.url);
   }
 
   async function nextStation() {
-    const nextIdx = (stationIdx + 1) % LOFI_STATIONS.length;
-    setStationIdx(nextIdx);
+    const nextIdx = (state.stationIdx + 1) % LOFI_STATIONS.length;
+    setState({ stationIdx: nextIdx });
     try {
       localStorage.setItem(STORAGE_KEY_STATION, LOFI_STATIONS[nextIdx].id);
     } catch {
       // yoksay
     }
-    if (playing) {
+    if (state.playing) {
       await startStream(LOFI_STATIONS[nextIdx].url);
     }
   }
 
+  function setMuted(muted: boolean) {
+    setState({ muted });
+    audio.volume = muted ? 0 : state.volume;
+  }
+
   function handleVolumeChange(val: number) {
-    setVolume(val);
-    if (val > 0 && muted) setMuted(false);
+    const nextMuted = val > 0 && state.muted ? false : state.muted;
+    setState({ volume: val, muted: nextMuted });
+    audio.volume = nextMuted ? 0 : val;
     try {
       localStorage.setItem(STORAGE_KEY_VOLUME, String(val));
     } catch {
@@ -135,19 +171,97 @@ export function LofiPlayer() {
     }
   }
 
+  function initFromStorage() {
+    if (state.initializedFromStorage) return;
+
+    const patch: Partial<LofiState> = { initializedFromStorage: true };
+    try {
+      const savedStation = localStorage.getItem(STORAGE_KEY_STATION);
+      if (savedStation) {
+        const idx = LOFI_STATIONS.findIndex((s) => s.id === savedStation);
+        if (idx >= 0) patch.stationIdx = idx;
+      }
+      const savedVol = Number(localStorage.getItem(STORAGE_KEY_VOLUME));
+      if (!Number.isNaN(savedVol) && savedVol >= 0 && savedVol <= 1) {
+        patch.volume = savedVol;
+      }
+    } catch {
+      // localStorage erişilemiyorsa varsayılanla devam et
+    }
+
+    if (patch.volume !== undefined) {
+      audio.volume = state.muted ? 0 : patch.volume;
+    }
+    setState(patch);
+  }
+
+  function subscribe(listener: LofiListener) {
+    listeners.add(listener);
+    return () => {
+      listeners.delete(listener);
+    };
+  }
+
+  function getSnapshot() {
+    return state;
+  }
+
+  return {
+    getSnapshot,
+    subscribe,
+    initFromStorage,
+    startStream,
+    togglePlay,
+    nextStation,
+    setMuted,
+    handleVolumeChange,
+  };
+}
+
+function getLofiStore(): LofiStore | null {
+  if (typeof window === "undefined") return null;
+  const g = globalThis as typeof globalThis & {
+    __happyLofiStore?: LofiStore;
+  };
+  if (!g.__happyLofiStore) {
+    g.__happyLofiStore = createLofiStore();
+  }
+  return g.__happyLofiStore;
+}
+
+export function LofiPlayer() {
+  const [state, setState] = useState<LofiState>(DEFAULT_STATE);
+
+  useEffect(() => {
+    const store = getLofiStore();
+    if (!store) return;
+    store.initFromStorage();
+    setState(store.getSnapshot());
+    return store.subscribe(setState);
+  }, []);
+
+  const { stationIdx, playing, loading, muted, volume, error } = state;
+  const station = LOFI_STATIONS[stationIdx] ?? LOFI_STATIONS[0];
+
+  function togglePlay() {
+    void getLofiStore()?.togglePlay();
+  }
+
+  function nextStation() {
+    void getLofiStore()?.nextStation();
+  }
+
+  function toggleMuted() {
+    getLofiStore()?.setMuted(!muted);
+  }
+
+  function handleVolumeChange(val: number) {
+    getLofiStore()?.handleVolumeChange(val);
+  }
+
   return (
     <div className="px-3 pb-3">
       <div className="rounded-xl border border-line bg-canvas/80 px-3 py-2.5 space-y-2">
-        <audio
-          ref={audioRef}
-          preload="none"
-          onError={() => {
-            setPlaying(false);
-            setLoading(false);
-            setError("Akışa bağlanılamadı.");
-          }}
-        />
-
         <div className="flex items-center justify-between gap-2">
           <div className="flex items-center gap-2 min-w-0">
             <span
@@ -211,7 +325,7 @@ export function LofiPlayer() {
         <div className="flex items-center gap-2">
           <button
             type="button"
-            onClick={() => setMuted((m) => !m)}
+            onClick={toggleMuted}
             aria-label={muted ? "Sesi aç" : "Sesi kapat"}
             className="text-ink-muted hover:text-ink transition-colors shrink-0"
           >
