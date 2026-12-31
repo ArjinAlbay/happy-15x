@@ -31,7 +31,7 @@ export interface AdminReportItem {
   links: string[];
   blockers: string | null;
   adminNote: string | null;
-  status: "SUBMITTED" | "REVIEWED";
+  status: "SUBMITTED" | "REVIEWED" | "REVISION_REQUESTED";
   createdAtLabel: string;
   reviewedAtLabel: string | null;
   authorId: string;
@@ -48,7 +48,7 @@ interface TeamOption {
   name: string;
 }
 
-type StatusTab = "SUBMITTED" | "REVIEWED" | "ALL";
+type StatusTab = "SUBMITTED" | "REVIEWED" | "REVISION_REQUESTED" | "ALL";
 
 const GROUP_PAGE_SIZE_OPTIONS = [5, 10, 20] as const;
 const FLAT_PAGE_SIZE_OPTIONS = [25, 50, 100] as const;
@@ -112,8 +112,8 @@ export function AdminReportsClient({
   const [lastAction, setLastAction] = useState<{
     reportId: string;
     title: string;
-    previousStatus: "SUBMITTED" | "REVIEWED";
-    nextStatus: "SUBMITTED" | "REVIEWED";
+    previousStatus: "SUBMITTED" | "REVIEWED" | "REVISION_REQUESTED";
+    nextStatus: "SUBMITTED" | "REVIEWED" | "REVISION_REQUESTED";
   } | null>(null);
 
   useEffect(() => {
@@ -132,11 +132,13 @@ export function AdminReportsClient({
   const counts = useMemo(() => {
     let pending = 0;
     let reviewed = 0;
+    let revisionRequested = 0;
     for (const r of items) {
       if (r.status === "SUBMITTED") pending++;
+      else if (r.status === "REVISION_REQUESTED") revisionRequested++;
       else reviewed++;
     }
-    return { pending, reviewed, all: items.length };
+    return { pending, reviewed, revisionRequested, all: items.length };
   }, [items]);
 
   const visible = useMemo(() => {
@@ -230,7 +232,7 @@ export function AdminReportsClient({
 
   async function updateReportReview(
     report: AdminReportItem,
-    nextStatus: "SUBMITTED" | "REVIEWED",
+    nextStatus: "SUBMITTED" | "REVIEWED" | "REVISION_REQUESTED",
     noteValue?: string,
     trackUndo = true,
   ) {
@@ -389,6 +391,12 @@ export function AdminReportsClient({
               <span className="text-sm font-medium text-ink truncate">
                 {r.title}
               </span>
+              {r.status === "REVISION_REQUESTED" && (
+                <span className="inline-flex items-center gap-1 text-[10px] font-semibold px-1.5 py-0.5 rounded bg-status-alert/10 border border-status-alert/40 text-status-alert shrink-0">
+                  <AlertTriangle className="w-3 h-3" />
+                  <span>Tekrar İstendi</span>
+                </span>
+              )}
               {r.blockers && (
                 <span
                   title="Destek / takıldığı nokta notu var"
@@ -434,6 +442,11 @@ export function AdminReportsClient({
               <span className="inline-flex items-center gap-1 text-[11px] font-medium px-2 py-0.5 rounded-full bg-status-ok/10 border border-status-ok/30 text-status-ok">
                 <CheckCircle2 className="w-3 h-3" />
                 <span>İncelendi</span>
+              </span>
+            ) : r.status === "REVISION_REQUESTED" ? (
+              <span className="inline-flex items-center gap-1 text-[11px] font-semibold px-2 py-0.5 rounded-full bg-status-alert/10 border border-status-alert/40 text-status-alert">
+                <AlertTriangle className="w-3 h-3" />
+                <span>Tekrar İstendi</span>
               </span>
             ) : (
               <span className="inline-flex items-center gap-1.5 text-[11px] font-medium px-2 py-0.5 rounded-full bg-brand-primary/15 border border-brand-primary/40 text-ink">
@@ -529,33 +542,70 @@ export function AdminReportsClient({
               {/* Review Action Bar */}
               <div className="px-4 py-3 bg-canvas/60 border-t border-line">
                 {!isReviewed ? (
-                  <form
-                    onSubmit={(e) => {
-                      e.preventDefault();
-                      updateReportReview(r, "REVIEWED");
-                    }}
-                    className="flex flex-col sm:flex-row gap-2"
-                  >
-                    <input
-                      type="text"
-                      value={notes[r.id] ?? ""}
-                      onChange={(e) =>
-                        setNotes((cur) => ({ ...cur, [r.id]: e.target.value }))
-                      }
-                      placeholder="Kısa geri bildirim notu (opsiyonel)..."
-                      className="flex-1 rounded-lg border border-line bg-panel px-3 py-1.5 text-sm text-ink placeholder:text-ink-muted/70"
-                    />
-                    <button
-                      type="submit"
-                      disabled={isBusy}
-                      className="inline-flex items-center justify-center gap-1.5 rounded-lg bg-brand-primary hover:bg-brand-primaryHover text-brand-ink border border-ink/10 text-xs font-semibold px-3.5 py-2 transition-colors disabled:opacity-50 shrink-0"
+                  <div className="space-y-2.5">
+                    {r.status === "REVISION_REQUESTED" && (
+                      <div className="rounded-lg bg-status-alert/10 border border-status-alert/35 px-3.5 py-2.5 text-xs sm:text-sm text-ink">
+                        <span className="flex items-center gap-1.5 text-xs font-semibold text-status-alert mb-0.5">
+                          <AlertTriangle className="w-3.5 h-3.5" />
+                          Tekrar yazılması istendi
+                        </span>
+                        {r.adminNote ? (
+                          <p>
+                            <span className="font-semibold">Not:</span>{" "}
+                            {r.adminNote}
+                          </p>
+                        ) : (
+                          <p className="text-ink-muted">
+                            Katılımcıya iletilecek not eklenmedi.
+                          </p>
+                        )}
+                      </div>
+                    )}
+                    <form
+                      onSubmit={(e) => {
+                        e.preventDefault();
+                        updateReportReview(r, "REVIEWED");
+                      }}
+                      className="flex flex-col sm:flex-row gap-2"
                     >
-                      <Check className="w-3.5 h-3.5" />
-                      <span>
-                        {isBusy ? "Kaydediliyor..." : "İncelendi işaretle"}
-                      </span>
-                    </button>
-                  </form>
+                      <input
+                        type="text"
+                        value={notes[r.id] ?? ""}
+                        onChange={(e) =>
+                          setNotes((cur) => ({ ...cur, [r.id]: e.target.value }))
+                        }
+                        placeholder="Kısa geri bildirim notu (opsiyonel)..."
+                        className="flex-1 rounded-lg border border-line bg-panel px-3 py-1.5 text-sm text-ink placeholder:text-ink-muted/70"
+                      />
+                      <div className="flex flex-col sm:flex-row gap-2 shrink-0">
+                        <button
+                          type="submit"
+                          disabled={isBusy}
+                          className="inline-flex items-center justify-center gap-1.5 rounded-lg bg-brand-primary hover:bg-brand-primaryHover text-brand-ink border border-ink/10 text-xs font-semibold px-3.5 py-2 transition-colors disabled:opacity-50"
+                        >
+                          <Check className="w-3.5 h-3.5" />
+                          <span>
+                            {isBusy ? "Kaydediliyor..." : "İncelendi işaretle"}
+                          </span>
+                        </button>
+                        <button
+                          type="button"
+                          disabled={isBusy}
+                          onClick={() =>
+                            updateReportReview(r, "REVISION_REQUESTED")
+                          }
+                          className="inline-flex items-center justify-center gap-1.5 rounded-lg border border-status-alert/40 bg-status-alert/5 hover:bg-status-alert/15 text-status-alert text-xs font-semibold px-3.5 py-2 transition-colors disabled:opacity-50"
+                        >
+                          <AlertTriangle className="w-3.5 h-3.5" />
+                          <span>
+                            {r.status === "REVISION_REQUESTED"
+                              ? "Tekrar İste / Notu Güncelle"
+                              : "Tekrar İste"}
+                          </span>
+                        </button>
+                      </div>
+                    </form>
+                  </div>
                 ) : isEditingNote ? (
                   <form
                     onSubmit={(e) => {
@@ -637,6 +687,22 @@ export function AdminReportsClient({
                         onClick={() =>
                           updateReportReview(
                             r,
+                            "REVISION_REQUESTED",
+                            notes[r.id] ?? r.adminNote ?? "",
+                            true,
+                          )
+                        }
+                        className="inline-flex items-center gap-1 rounded-md border border-status-alert/40 bg-status-alert/5 hover:bg-status-alert/15 px-2.5 py-1 text-xs font-medium text-status-alert transition-colors disabled:opacity-50"
+                      >
+                        <AlertTriangle className="w-3 h-3" />
+                        <span>Tekrar İste</span>
+                      </button>
+                      <button
+                        type="button"
+                        disabled={isBusy}
+                        onClick={() =>
+                          updateReportReview(
+                            r,
                             "SUBMITTED",
                             r.adminNote ?? "",
                             true,
@@ -667,6 +733,7 @@ export function AdminReportsClient({
             {(
               [
                 ["SUBMITTED", "Bekleyenler", counts.pending],
+                ["REVISION_REQUESTED", "Tekrar İstenenler", counts.revisionRequested],
                 ["REVIEWED", "İncelenenler", counts.reviewed],
                 ["ALL", "Tümü", counts.all],
               ] as const
@@ -779,7 +846,9 @@ export function AdminReportsClient({
               <strong className="font-semibold">{lastAction.title}</strong>{" "}
               {lastAction.nextStatus === "REVIEWED"
                 ? "incelendi olarak işaretlendi."
-                : "tekrar bekleyenlere alındı."}
+                : lastAction.nextStatus === "REVISION_REQUESTED"
+                  ? "tekrar yazılması için istendi."
+                  : "tekrar bekleyenlere alındı."}
             </span>
           </div>
           <div className="flex items-center gap-2 shrink-0">

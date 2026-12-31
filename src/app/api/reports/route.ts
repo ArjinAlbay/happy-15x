@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { ProgressStatus, Role } from "@prisma/client";
+import { ProgressStatus, ReportStatus, Role } from "@prisma/client";
 import { z } from "zod";
 import { requireApiUser } from "@/lib/api-auth";
 import { getWeekStart, parseWeekStart } from "@/lib/dates";
@@ -81,6 +81,22 @@ export async function GET(req: NextRequest) {
 export async function POST(req: NextRequest) {
   const { user, error } = await requireApiUser();
   if (error || !user) return error!;
+
+  if (user.role === Role.PARTICIPANT) {
+    const revisionReports = await prisma.report.findMany({
+      where: { userId: user.id, status: ReportStatus.REVISION_REQUESTED },
+      select: { id: true, title: true },
+    });
+    if (revisionReports.length > 0) {
+      const titles = revisionReports.map((r) => `"${r.title}"`).join(", ");
+      return NextResponse.json(
+        {
+          error: `Tekrar yazılması istenen raporun var (${titles}). Önce mevcut raporunu Raporlarım sayfasından düzenleyip tekrar gönder, ardından yeni adımlara geçebilirsin.`,
+        },
+        { status: 403 },
+      );
+    }
+  }
 
   const body = await req.json().catch(() => null);
   const parsed = createReportSchema.safeParse(body);

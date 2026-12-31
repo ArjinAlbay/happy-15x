@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { ReportStatus, Role } from "@prisma/client";
+import { ProgressStatus, ReportStatus, Role } from "@prisma/client";
 import { z } from "zod";
 import { requireApiUser } from "@/lib/api-auth";
 import { prisma } from "@/lib/prisma";
@@ -32,7 +32,7 @@ const patchReportSchema = z.object({
   blockers: z.string().trim().max(4000).nullable().optional(),
   // Yalnızca admin alanları
   adminNote: z.string().trim().max(4000).nullable().optional(),
-  status: z.enum(["SUBMITTED", "REVIEWED"]).optional(),
+  status: z.enum(["SUBMITTED", "REVIEWED", "REVISION_REQUESTED"]).optional(),
 });
 
 export async function PATCH(
@@ -92,17 +92,112 @@ export async function PATCH(
       data.adminNote = parsed.data.adminNote || null;
     }
     if (parsed.data.status !== undefined) {
-      data.status =
-        parsed.data.status === "REVIEWED"
-          ? ReportStatus.REVIEWED
-          : ReportStatus.SUBMITTED;
-      data.reviewedAt = parsed.data.status === "REVIEWED" ? new Date() : null;
+      if (parsed.data.status === "REVISION_REQUESTED") {
+        data.status = ReportStatus.REVISION_REQUESTED;
+        data.reviewedAt = null;
+      } else {
+        data.status =
+          parsed.data.status === "REVIEWED"
+            ? ReportStatus.REVIEWED
+            : ReportStatus.SUBMITTED;
+        data.reviewedAt = parsed.data.status === "REVIEWED" ? new Date() : null;
+      }
     }
   }
 
-  const updated = await prisma.report.update({
-    where: { id },
-    data,
+  const hasOwnerFieldUpdate =
+    parsed.data.title !== undefined ||
+    parsed.data.content !== undefined ||
+    parsed.data.links !== undefined ||
+    parsed.data.blockers !== undefined;
+
+  const ownerResubmittedRevision =
+    isOwner &&
+    existing.status === ReportStatus.REVISION_REQUESTED &&
+    parsed.data.status === undefined &&
+    hasOwnerFieldUpdate;
+
+  if (ownerResubmittedRevision) {
+    data.status = ReportStatus.SUBMITTED;
+    data.reviewedAt = null;
+  }
+
+  const now = new Date();
+
+  const updated = await prisma.$transaction(async (tx) => {
+    const updatedReport = await tx.report.update({
+      where: { id },
+      data,
+    });
+
+    if (
+      isAdmin &&
+      parsed.data.status === "REVISION_REQUESTED" &&
+      existing.completedItemIds.length > 0
+    ) {
+      for (const itemId of existing.completedItemIds) {
+        const otherReport = await tx.report.findFirst({
+          where: {
+            id: { not: id },
+            userId: existing.userId,
+            status: { in: [ReportStatus.SUBMITTED, ReportStatus.REVIEWED] },
+            completedItemIds: { has: itemId },
+          },
+          select: { id: true },
+        });
+        if (!otherReport) {
+          await tx.learningProgress.upsert({
+            where: { userId_itemId: { userId: existing.userId, itemId } },
+            update: {
+              status: ProgressStatus.IN_PROGRESS,
+              completedAt: null,
+            },
+            create: {
+              userId: existing.userId,
+              itemId,
+              status: ProgressStatus.IN_PROGRESS,
+              completedAt: null,
+            },
+          });
+        }
+      }
+    }
+
+    const adminApprovedRevision =
+      isAdmin &&
+      (parsed.data.status === "REVIEWED" ||
+        parsed.data.status === "SUBMITTED") &&
+      existing.status === ReportStatus.REVISION_REQUESTED;
+
+    if (
+      (adminApprovedRevision || ownerResubmittedRevision) &&
+      existing.completedItemIds.length > 0
+    ) {
+      for (const itemId of existing.completedItemIds) {
+        await tx.learningProgress.upsert({
+          where: { userId_itemId: { userId: existing.userId, itemId } },
+          update: {
+            status: ProgressStatus.COMPLETED,
+            completedAt: now,
+          },
+          create: {
+            userId: existing.userId,
+            itemId,
+            status: ProgressStatus.COMPLETED,
+            completedAt: now,
+          },
+        });
+      }
+    }
+
+    if (ownerResubmittedRevision) {
+      await tx.user.update({
+        where: { id: existing.userId },
+        data: { lastActiveAt: now },
+      });
+    }
+
+    return updatedReport;
   });
 
   return NextResponse.json({ report: updated });
@@ -123,6 +218,19 @@ export async function DELETE(
 
   if (existing.userId !== user.id && user.role !== Role.ADMIN) {
     return NextResponse.json({ error: "Yetkisiz işlem." }, { status: 403 });
+  }
+
+  if (
+    existing.status === ReportStatus.REVISION_REQUESTED &&
+    user.role !== Role.ADMIN
+  ) {
+    return NextResponse.json(
+      {
+        error:
+          "Tekrar yazılması istenen raporu silemezsin; düzenleyip tekrar göndermelisin.",
+      },
+      { status: 403 },
+    );
   }
 
   await prisma.report.delete({ where: { id } });

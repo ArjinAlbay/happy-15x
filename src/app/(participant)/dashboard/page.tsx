@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { ProgressStatus } from "@prisma/client";
+import { ProgressStatus, ReportStatus } from "@prisma/client";
 import {
   AlertTriangle,
   BookOpen,
@@ -61,6 +61,7 @@ export default async function ParticipantDashboardPage() {
     recentTeamEvents,
     announcement,
     latestMeeting,
+    revisionReports,
   ] = await Promise.all([
     prisma.learningTrack.findMany({
       include: { items: { select: { id: true } } },
@@ -111,6 +112,11 @@ export default async function ParticipantDashboardPage() {
           select: { id: true, title: true, occurredAt: true, decisions: true },
         })
       : Promise.resolve(null),
+    prisma.report.findMany({
+      where: { userId: user.id, status: ReportStatus.REVISION_REQUESTED },
+      orderBy: { createdAt: "desc" },
+      select: { id: true, title: true, adminNote: true },
+    }),
   ]);
 
   const timeline = computeUserTrackTimeline({
@@ -239,6 +245,49 @@ export default async function ParticipantDashboardPage() {
           Rapor Yaz
         </Link>
       </header>
+
+      {revisionReports.length > 0 && (
+        <section className="rounded-xl border border-status-alert/40 bg-status-alert/5 px-4 py-4 space-y-3">
+          <div className="flex items-start gap-2.5">
+            <AlertTriangle className="w-5 h-5 text-status-alert shrink-0 mt-0.5" />
+            <div className="space-y-1">
+              <h2 className="font-display text-base font-semibold text-status-alert">
+                Tekrar Yazılması İstenen Raporların Var ({revisionReports.length})
+              </h2>
+              <p className="text-xs sm:text-sm text-ink-muted">
+                Diğer adımlara geçmek için önce bu raporları düzenleyip tekrar göndermen gerekiyor.
+              </p>
+            </div>
+          </div>
+
+          <ul className="space-y-2">
+            {revisionReports.map((report) => (
+              <li
+                key={report.id}
+                className="rounded-lg bg-panel border border-status-alert/30 px-3.5 py-2.5 flex flex-wrap items-center justify-between gap-2.5"
+              >
+                <div className="min-w-0 space-y-0.5">
+                  <div className="text-sm font-medium text-ink truncate">
+                    {report.title}
+                  </div>
+                  {report.adminNote && (
+                    <p className="text-xs text-status-alert">
+                      Mentor notu: {report.adminNote}
+                    </p>
+                  )}
+                </div>
+                <Link
+                  href={`/reports?edit=${encodeURIComponent(report.id)}`}
+                  className="inline-flex items-center gap-1 text-xs font-semibold px-3 py-1.5 rounded-lg border border-status-alert/40 bg-status-alert/10 hover:bg-status-alert/20 text-status-alert transition-colors shrink-0"
+                >
+                  <FileText className="w-3.5 h-3.5" />
+                  <span>Raporu Düzenle</span>
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
 
       {/* Minimal sevimli çalışma arkadaşı */}
       <CuteStudyBuddy

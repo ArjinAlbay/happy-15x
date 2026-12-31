@@ -33,6 +33,7 @@ enum ProgressStatus {
 enum ReportStatus {
   SUBMITTED
   REVIEWED
+  REVISION_REQUESTED
 }
 
 enum GithubEventType {

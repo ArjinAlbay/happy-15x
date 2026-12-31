@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { ProgressStatus } from "@prisma/client";
+import { ProgressStatus, ReportStatus, Role } from "@prisma/client";
 import { z } from "zod";
 import { requireApiUser } from "@/lib/api-auth";
 import { prisma } from "@/lib/prisma";
@@ -28,6 +28,27 @@ export async function POST(req: NextRequest) {
       },
       { status: 400 },
     );
+  }
+
+  if (user.role === Role.PARTICIPANT) {
+    const revisionReports = await prisma.report.findMany({
+      where: { userId: user.id, status: ReportStatus.REVISION_REQUESTED },
+      select: { completedItemIds: true },
+    });
+    if (revisionReports.length > 0) {
+      const revisionItemIds = new Set(
+        revisionReports.flatMap((r) => r.completedItemIds),
+      );
+      if (!revisionItemIds.has(parsed.data.itemId)) {
+        return NextResponse.json(
+          {
+            error:
+              "Tekrar yazılması istenen raporunu güncellemeden diğer adımlara geçemezsin.",
+          },
+          { status: 403 },
+        );
+      }
+    }
   }
 
   const item = await prisma.learningItem.findUnique({

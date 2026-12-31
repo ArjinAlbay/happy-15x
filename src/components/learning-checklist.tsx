@@ -63,6 +63,13 @@ interface TrackView {
   items: TrackItemView[];
 }
 
+interface RevisionReportView {
+  id: string;
+  title: string;
+  adminNote: string | null;
+  completedItemIds: string[];
+}
+
 function StatusRing({
   completed,
   total,
@@ -163,7 +170,15 @@ function TrackScheduleBadge({
   );
 }
 
-export function LearningChecklist({ tracks }: { tracks: TrackView[] }) {
+export function LearningChecklist({
+  tracks,
+  revisionReports = [],
+  hasRevisionLock = false,
+}: {
+  tracks: TrackView[];
+  revisionReports?: RevisionReportView[];
+  hasRevisionLock?: boolean;
+}) {
   const router = useRouter();
   const [statuses, setStatuses] = useState<
     Record<string, "NOT_STARTED" | "IN_PROGRESS" | "COMPLETED">
@@ -177,6 +192,15 @@ export function LearningChecklist({ tracks }: { tracks: TrackView[] }) {
     return map;
   });
   const [busyId, setBusyId] = useState<string | null>(null);
+
+  const revisionByItemId = new Map<string, RevisionReportView>();
+  for (const report of revisionReports) {
+    for (const itemId of report.completedItemIds) {
+      if (!revisionByItemId.has(itemId)) {
+        revisionByItemId.set(itemId, report);
+      }
+    }
+  }
 
   const defaultOpenTrackIndex = Math.max(
     0,
@@ -216,6 +240,49 @@ export function LearningChecklist({ tracks }: { tracks: TrackView[] }) {
 
   return (
     <div className="space-y-4">
+      {revisionReports.length > 0 && (
+        <section className="rounded-xl border border-status-alert/40 bg-status-alert/5 px-4 py-4 space-y-3">
+          <div className="flex items-start gap-2.5">
+            <AlertTriangle className="w-5 h-5 text-status-alert shrink-0 mt-0.5" />
+            <div className="space-y-1">
+              <h2 className="font-display text-base font-semibold text-status-alert">
+                Tekrar Yazılması İstenen Raporların Var ({revisionReports.length})
+              </h2>
+              <p className="text-xs sm:text-sm text-ink-muted">
+                Diğer adımlara geçmek için önce bu raporları düzenleyip tekrar göndermen gerekiyor.
+              </p>
+            </div>
+          </div>
+
+          <ul className="space-y-2">
+            {revisionReports.map((report) => (
+              <li
+                key={report.id}
+                className="rounded-lg bg-panel border border-status-alert/30 px-3.5 py-2.5 flex flex-wrap items-center justify-between gap-2.5"
+              >
+                <div className="min-w-0 space-y-0.5">
+                  <div className="text-sm font-medium text-ink truncate">
+                    {report.title}
+                  </div>
+                  {report.adminNote && (
+                    <p className="text-xs text-status-alert">
+                      Mentor notu: {report.adminNote}
+                    </p>
+                  )}
+                </div>
+                <Link
+                  href={`/reports?edit=${encodeURIComponent(report.id)}`}
+                  className="inline-flex items-center gap-1 text-xs font-semibold px-3 py-1.5 rounded-lg border border-status-alert/40 bg-status-alert/10 hover:bg-status-alert/20 text-status-alert transition-colors shrink-0"
+                >
+                  <FilePlus2 className="w-3.5 h-3.5" />
+                  <span>Raporu Düzenle</span>
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+
       {/* Sıralı Takvim Yol Haritası */}
       {tracks.some((t) => t.schedule) && (
         <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
@@ -318,11 +385,14 @@ export function LearningChecklist({ tracks }: { tracks: TrackView[] }) {
         const moduleDeadlineByGroup = new Map<string, SerializedModuleDeadline>(
           (schedule?.moduleDeadlines ?? []).map((m) => [m.groupTitle, m]),
         );
+        const trackHasRevision = track.items.some((i) =>
+          revisionByItemId.has(i.id),
+        );
 
         return (
           <details
             key={track.id}
-            open={trackIdx === defaultOpenTrackIndex}
+            open={trackIdx === defaultOpenTrackIndex || trackHasRevision}
             className="group/track bg-panel border border-line rounded-xl overflow-hidden"
           >
             <summary className="cursor-pointer list-none px-5 py-4 flex flex-wrap items-center justify-between gap-3 hover:bg-canvas/60 transition-colors select-none">
@@ -396,11 +466,17 @@ export function LearningChecklist({ tracks }: { tracks: TrackView[] }) {
                   const grpComplete =
                     grp.items.length > 0 && grpDone === grp.items.length;
                   const modMeta = moduleDeadlineByGroup.get(grp.name);
+                  const grpHasRevision = grp.items.some((i) =>
+                    revisionByItemId.has(i.id),
+                  );
 
                   return (
                     <details
                       key={grp.name}
-                      open={trackIdx === defaultOpenTrackIndex && grpIdx === 0}
+                      open={
+                        (trackIdx === defaultOpenTrackIndex && grpIdx === 0) ||
+                        grpHasRevision
+                      }
                       className="group/mod"
                     >
                       <summary className="cursor-pointer list-none px-5 py-3.5 flex flex-wrap items-center justify-between gap-2.5 hover:bg-canvas/50 transition-colors select-none">
@@ -448,16 +524,42 @@ export function LearningChecklist({ tracks }: { tracks: TrackView[] }) {
                             const isBusy = busyId === item.id;
                             const parsed = parseCurriculumTitle(item.title);
                             const reportHref = `/reports?item=${encodeURIComponent(item.id)}`;
+                            const revisionReport = revisionByItemId.get(item.id);
+                            const isRevision = Boolean(revisionReport);
+                            const isLockedByRevision =
+                              hasRevisionLock &&
+                              !isRevision &&
+                              status !== "COMPLETED";
+                            const isCircleLocked =
+                              status !== "COMPLETED" &&
+                              (reportBlocked || isLockedByRevision);
 
                             return (
                               <li
                                 key={item.id}
-                                className="group/row rounded-lg px-3 py-2 flex items-center justify-between gap-3 hover:bg-canvas transition-colors"
+                                className={`group/row rounded-lg px-3 py-2 flex items-center justify-between gap-3 transition-colors ${
+                                  isRevision
+                                    ? "border border-status-alert/40 bg-status-alert/5 hover:bg-status-alert/10"
+                                    : "hover:bg-canvas"
+                                }`}
                               >
-                                <div className="flex items-center gap-2.5 min-w-0">
-                                  {reportBlocked && status !== "COMPLETED" ? (
+                                <div className="flex items-start gap-2.5 min-w-0">
+                                  {isRevision && revisionReport ? (
+                                    <Link
+                                      href={`/reports?edit=${encodeURIComponent(revisionReport.id)}`}
+                                      title="Tekrar yazılması istenen raporu düzenle"
+                                      aria-label={`${parsed.label} için raporu tekrar yaz`}
+                                      className="w-4 h-4 rounded-full inline-flex items-center justify-center border border-status-alert bg-status-alert/10 text-status-alert shrink-0"
+                                    >
+                                      <AlertTriangle className="w-2.5 h-2.5" />
+                                    </Link>
+                                  ) : isCircleLocked ? (
                                     <span
-                                      title="Rapor gönderimi şu an kapalı"
+                                      title={
+                                        isLockedByRevision
+                                          ? "Önce tekrar yazılması istenen raporu düzenleyip gönder"
+                                          : "Rapor gönderimi şu an kapalı"
+                                      }
                                       className="w-4 h-4 rounded-full inline-flex items-center justify-center border border-line bg-canvas text-ink-muted shrink-0"
                                     >
                                       <Lock className="w-2.5 h-2.5" />
@@ -488,66 +590,116 @@ export function LearningChecklist({ tracks }: { tracks: TrackView[] }) {
                                     </Link>
                                   )}
 
-                                  <span
-                                    className={`text-sm truncate ${
-                                      status === "COMPLETED"
-                                        ? "line-through text-ink-muted"
-                                        : "text-ink"
-                                    }`}
-                                  >
-                                    {parsed.label}
-                                  </span>
+                                  <div className="min-w-0">
+                                    <div className="flex flex-wrap items-center gap-2">
+                                      <span
+                                        className={`text-sm truncate ${
+                                          status === "COMPLETED"
+                                            ? "line-through text-ink-muted"
+                                            : "text-ink"
+                                        }`}
+                                      >
+                                        {parsed.label}
+                                      </span>
 
-                                  {parsed.badge && (
-                                    <span
-                                      className={`text-[11px] leading-none px-2 py-1 rounded border font-medium shrink-0 ${badgeClassName(parsed.tone)}`}
-                                    >
-                                      {parsed.badge}
-                                    </span>
-                                  )}
+                                      {isRevision && (
+                                        <span className="inline-flex items-center gap-1 text-[11px] leading-none px-2 py-1 rounded border border-status-alert/40 bg-status-alert/10 text-status-alert font-semibold shrink-0">
+                                          <AlertTriangle className="w-3 h-3" />
+                                          Tekrar Yazılmalı
+                                        </span>
+                                      )}
+
+                                      {parsed.badge && (
+                                        <span
+                                          className={`text-[11px] leading-none px-2 py-1 rounded border font-medium shrink-0 ${badgeClassName(parsed.tone)}`}
+                                        >
+                                          {parsed.badge}
+                                        </span>
+                                      )}
+                                    </div>
+
+                                    {isRevision && revisionReport?.adminNote && (
+                                      <p className="text-xs text-status-alert mt-1">
+                                        <span className="font-semibold">
+                                          Mentor notu:
+                                        </span>{" "}
+                                        {revisionReport.adminNote}
+                                      </p>
+                                    )}
+                                  </div>
                                 </div>
 
                                 <div className="flex items-center gap-2 shrink-0">
-                                  {status !== "COMPLETED" && (
-                                    <>
-                                      <button
-                                        type="button"
-                                        disabled={isBusy}
-                                        onClick={() =>
-                                          toggleInProgress(
-                                            item.id,
-                                            status === "IN_PROGRESS"
-                                              ? "NOT_STARTED"
-                                              : "IN_PROGRESS",
-                                          )
-                                        }
-                                        className={`text-[11px] px-2 py-0.5 rounded border transition-colors ${
-                                          status === "IN_PROGRESS"
-                                            ? "bg-brand-primary border-ink/15 text-brand-ink font-medium"
-                                            : "opacity-0 group-hover/row:opacity-100 focus:opacity-100 border-line text-ink-muted hover:text-ink"
-                                        }`}
-                                      >
-                                        Devam ediyor
-                                      </button>
-
-                                      {reportBlocked ? (
+                                  {isRevision && revisionReport ? (
+                                    <Link
+                                      href={`/reports?edit=${encodeURIComponent(revisionReport.id)}`}
+                                      className="inline-flex items-center gap-1 text-[11px] px-2 py-0.5 rounded border border-status-alert/40 bg-status-alert/10 hover:bg-status-alert/20 text-status-alert font-semibold transition-colors"
+                                    >
+                                      <FilePlus2 className="w-3 h-3" />
+                                      Tekrar Yaz
+                                    </Link>
+                                  ) : status !== "COMPLETED" ? (
+                                    isLockedByRevision ? (
+                                      <>
+                                        <button
+                                          type="button"
+                                          disabled
+                                          className="text-[11px] px-2 py-0.5 rounded border border-line bg-canvas text-ink-muted opacity-60 cursor-not-allowed"
+                                        >
+                                          Devam ediyor
+                                        </button>
                                         <span className="inline-flex items-center gap-1 text-[11px] px-2 py-0.5 rounded border border-line bg-canvas text-ink-muted">
                                           <Lock className="w-3 h-3" />
-                                          Kapalı
+                                          Kilitli
                                         </span>
-                                      ) : (
-                                        <Link
-                                          href={reportHref}
-                                          className="opacity-0 group-hover/row:opacity-100 focus:opacity-100 inline-flex items-center gap-1 text-[11px] px-2 py-0.5 rounded border border-line bg-panel hover:border-brand-primary text-ink font-medium transition-all"
+                                        <button
+                                          type="button"
+                                          disabled
+                                          className="inline-flex items-center gap-1 text-[11px] px-2 py-0.5 rounded border border-line bg-canvas text-ink-muted opacity-60 cursor-not-allowed"
                                         >
                                           <FilePlus2 className="w-3 h-3" />
                                           Rapor Yaz
-                                        </Link>
-                                      )}
-                                    </>
-                                  )}
+                                        </button>
+                                      </>
+                                    ) : (
+                                      <>
+                                        <button
+                                          type="button"
+                                          disabled={isBusy}
+                                          onClick={() =>
+                                            toggleInProgress(
+                                              item.id,
+                                              status === "IN_PROGRESS"
+                                                ? "NOT_STARTED"
+                                                : "IN_PROGRESS",
+                                            )
+                                          }
+                                          className={`text-[11px] px-2 py-0.5 rounded border transition-colors ${
+                                            status === "IN_PROGRESS"
+                                              ? "bg-brand-primary border-ink/15 text-brand-ink font-medium"
+                                              : "opacity-0 group-hover/row:opacity-100 focus:opacity-100 border-line text-ink-muted hover:text-ink"
+                                          }`}
+                                        >
+                                          Devam ediyor
+                                        </button>
 
-                                  {status === "COMPLETED" && (
+                                        {reportBlocked ? (
+                                          <span className="inline-flex items-center gap-1 text-[11px] px-2 py-0.5 rounded border border-line bg-canvas text-ink-muted">
+                                            <Lock className="w-3 h-3" />
+                                            Kapalı
+                                          </span>
+                                        ) : (
+                                          <Link
+                                            href={reportHref}
+                                            className="opacity-0 group-hover/row:opacity-100 focus:opacity-100 inline-flex items-center gap-1 text-[11px] px-2 py-0.5 rounded border border-line bg-panel hover:border-brand-primary text-ink font-medium transition-all"
+                                          >
+                                            <FilePlus2 className="w-3 h-3" />
+                                            Rapor Yaz
+                                          </Link>
+                                        )}
+                                      </>
+                                    )
+                                  ) : (
                                     <span className="text-[11px] text-status-ok font-medium">
                                       Tamamlandı
                                     </span>

@@ -1,3 +1,4 @@
+import { ReportStatus, Role } from "@prisma/client";
 import { LearningChecklist } from "@/components/learning-checklist";
 import { ReportNudgeMascot } from "@/components/report-nudge-mascot";
 import {
@@ -19,27 +20,43 @@ import { getUserDisplayName } from "@/lib/user-handle";
 export default async function LearningPage() {
   const user = await requireUser();
 
-  const [tracks, progressRows, trackOverrides, selfCritiques, latestReport] =
-    await Promise.all([
-      prisma.learningTrack.findMany({
-        include: {
-          items: {
-            orderBy: [{ order: "asc" }, { createdAt: "asc" }],
-          },
+  const [
+    tracks,
+    progressRows,
+    trackOverrides,
+    selfCritiques,
+    latestReport,
+    revisionRows,
+  ] = await Promise.all([
+    prisma.learningTrack.findMany({
+      include: {
+        items: {
+          orderBy: [{ order: "asc" }, { createdAt: "asc" }],
         },
-        orderBy: { order: "asc" },
-      }),
-      prisma.learningProgress.findMany({
-        where: { userId: user.id },
-      }),
-      safeLoadUserTrackSchedules(user.id),
-      safeLoadUserSelfCritiques(user.id),
-      prisma.report.findFirst({
-        where: { userId: user.id },
-        orderBy: { createdAt: "desc" },
-        select: { createdAt: true },
-      }),
-    ]);
+      },
+      orderBy: { order: "asc" },
+    }),
+    prisma.learningProgress.findMany({
+      where: { userId: user.id },
+    }),
+    safeLoadUserTrackSchedules(user.id),
+    safeLoadUserSelfCritiques(user.id),
+    prisma.report.findFirst({
+      where: { userId: user.id },
+      orderBy: { createdAt: "desc" },
+      select: { createdAt: true },
+    }),
+    prisma.report.findMany({
+      where: { userId: user.id, status: ReportStatus.REVISION_REQUESTED },
+      orderBy: { createdAt: "desc" },
+      select: {
+        id: true,
+        title: true,
+        adminNote: true,
+        completedItemIds: true,
+      },
+    }),
+  ]);
 
   const timeline = computeUserTrackTimeline({
     userCreatedAt: user.createdAt,
@@ -98,6 +115,10 @@ export default async function LearningPage() {
     })),
   }));
 
+  const isParticipant = user.role === Role.PARTICIPANT;
+  const revisionReports = isParticipant ? revisionRows : [];
+  const hasRevisionLock = isParticipant && revisionReports.length > 0;
+
   return (
     <div className="space-y-6">
       <header className="pb-5 border-b border-line">
@@ -116,7 +137,11 @@ export default async function LearningPage() {
 
       <ReportNudgeMascot nudge={nudge} variant="compact" />
 
-      <LearningChecklist tracks={viewTracks} />
+      <LearningChecklist
+        tracks={viewTracks}
+        revisionReports={revisionReports}
+        hasRevisionLock={hasRevisionLock}
+      />
     </div>
   );
 }

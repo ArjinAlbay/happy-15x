@@ -46,7 +46,7 @@ interface ReportItem {
   links: string[];
   blockers: string | null;
   adminNote: string | null;
-  status: "SUBMITTED" | "REVIEWED";
+  status: "SUBMITTED" | "REVIEWED" | "REVISION_REQUESTED";
   createdAtLabel: string;
 }
 
@@ -69,6 +69,8 @@ function getPageNumbers(current: number, total: number): Array<number | "..."> {
 export function ReportComposer({
   currentWeekLabel,
   initialSelectedItemId,
+  initialEditReportId,
+  isParticipant = false,
   learningOptions,
   recentGithubHints,
   initialReports,
@@ -78,6 +80,8 @@ export function ReportComposer({
 }: {
   currentWeekLabel: string;
   initialSelectedItemId?: string;
+  initialEditReportId?: string;
+  isParticipant?: boolean;
   learningOptions: LearningOption[];
   recentGithubHints: Array<{ title: string; url: string; eventType: string }>;
   initialReports: ReportItem[];
@@ -88,6 +92,9 @@ export function ReportComposer({
   const router = useRouter();
   const preselectedOption = initialSelectedItemId
     ? learningOptions.find((o) => o.id === initialSelectedItemId && !o.locked)
+    : undefined;
+  const initialEditReport = initialEditReportId
+    ? initialReports.find((r) => r.id === initialEditReportId)
     : undefined;
 
   const [title, setTitle] = useState(
@@ -106,18 +113,26 @@ export function ReportComposer({
   const [success, setSuccess] = useState<string | null>(null);
 
   // Rapor düzenleme state
-  const [editingId, setEditingId] = useState<string | null>(null);
-  const [editTitle, setEditTitle] = useState("");
-  const [editContent, setEditContent] = useState("");
-  const [editLinks, setEditLinks] = useState("");
-  const [editBlockers, setEditBlockers] = useState("");
+  const [editingId, setEditingId] = useState<string | null>(
+    initialEditReport ? initialEditReport.id : null,
+  );
+  const [editTitle, setEditTitle] = useState(initialEditReport?.title ?? "");
+  const [editContent, setEditContent] = useState(
+    initialEditReport?.content ?? "",
+  );
+  const [editLinks, setEditLinks] = useState(
+    initialEditReport ? initialEditReport.links.join("\n") : "",
+  );
+  const [editBlockers, setEditBlockers] = useState(
+    initialEditReport?.blockers ?? "",
+  );
   const [editSaving, setEditSaving] = useState(false);
   const [editError, setEditError] = useState<string | null>(null);
 
   // Geçmiş raporlar arama, filtre ve sayfalama
   const [historyQuery, setHistoryQuery] = useState("");
   const [historyStatus, setHistoryStatus] = useState<
-    "ALL" | "SUBMITTED" | "REVIEWED"
+    "ALL" | "SUBMITTED" | "REVIEWED" | "REVISION_REQUESTED"
   >("ALL");
   const [historyPage, setHistoryPage] = useState(1);
   const [historyPageSize, setHistoryPageSize] = useState<number>(10);
@@ -194,12 +209,22 @@ export function ReportComposer({
   const selectedOption = selectedItemId
     ? optionById.get(selectedItemId)
     : undefined;
-  const activeBlockMessage = selectedOption?.locked
-    ? (selectedOption.lockReason ??
-      "Bu eğitim için rapor gönderimi şu an kapalıdır.")
-    : !selectedItemId && generalReportBlockedMessage
-      ? generalReportBlockedMessage
+  const revisionReports = useMemo(
+    () => initialReports.filter((r) => r.status === "REVISION_REQUESTED"),
+    [initialReports],
+  );
+  const revisionLockMessage =
+    isParticipant && revisionReports.length > 0
+      ? `Tekrar yazılması istenen ${revisionReports.length} raporun var. Yeni rapor yazmadan önce yukarıdaki "Tekrar Yazılması İstenen Raporlar" bölümünden mevcut raporunu düzenleyip tekrar gönder.`
       : null;
+  const activeBlockMessage =
+    revisionLockMessage ??
+    (selectedOption?.locked
+      ? (selectedOption.lockReason ??
+        "Bu eğitim için rapor gönderimi şu an kapalıdır.")
+      : !selectedItemId && generalReportBlockedMessage
+        ? generalReportBlockedMessage
+        : null);
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
@@ -260,6 +285,16 @@ export function ReportComposer({
     setEditLinks(report.links.join("\n"));
     setEditBlockers(report.blockers ?? "");
     setEditError(null);
+    if (
+      report.status === "REVISION_REQUESTED" &&
+      typeof document !== "undefined"
+    ) {
+      requestAnimationFrame(() => {
+        document
+          .getElementById("revision-reports-card")
+          ?.scrollIntoView({ behavior: "smooth", block: "start" });
+      });
+    }
   }
 
   async function saveEdit(id: string) {
@@ -302,8 +337,147 @@ export function ReportComposer({
     }
   }
 
+  function renderEditForm(
+    report: ReportItem,
+    saveLabel: string = "Değişiklikleri Kaydet",
+  ) {
+    return (
+      <div className="space-y-3">
+        <input
+          type="text"
+          value={editTitle}
+          onChange={(e) => setEditTitle(e.target.value)}
+          className="w-full rounded-lg border border-line bg-canvas px-3 py-2 text-sm font-medium text-ink"
+        />
+        <textarea
+          rows={5}
+          value={editContent}
+          onChange={(e) => setEditContent(e.target.value)}
+          className="w-full rounded-lg border border-line bg-canvas px-3 py-2 text-sm text-ink"
+        />
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+          <textarea
+            rows={2}
+            value={editLinks}
+            onChange={(e) => setEditLinks(e.target.value)}
+            placeholder="Linkler (her satıra bir URL)"
+            className="w-full rounded-lg border border-line bg-canvas px-3 py-1.5 text-xs font-mono text-ink"
+          />
+          <textarea
+            rows={2}
+            value={editBlockers}
+            onChange={(e) => setEditBlockers(e.target.value)}
+            placeholder="Takıldığın yer (opsiyonel)"
+            className="w-full rounded-lg border border-line bg-canvas px-3 py-1.5 text-xs text-ink"
+          />
+        </div>
+        {editError && (
+          <p className="text-xs text-status-alert">{editError}</p>
+        )}
+        <div className="flex items-center gap-2">
+          <button
+            type="button"
+            disabled={editSaving}
+            onClick={() => saveEdit(report.id)}
+            className="inline-flex items-center gap-1.5 rounded-lg bg-brand-yellow hover:bg-brand-yellowHover text-brand-ink text-xs font-semibold px-3.5 py-1.5 border border-ink/15 disabled:opacity-50"
+          >
+            <Check className="w-3.5 h-3.5" />
+            {editSaving ? "Kaydediliyor..." : saveLabel}
+          </button>
+          <button
+            type="button"
+            onClick={() => setEditingId(null)}
+            className="rounded-lg border border-line px-3 py-1.5 text-xs text-ink-muted hover:text-ink"
+          >
+            Vazgeç
+          </button>
+        </div>
+      </div>
+    );
+  }
+
   return (
     <div className="space-y-8">
+      {revisionReports.length > 0 && (
+        <section
+          id="revision-reports-card"
+          className="rounded-xl border border-status-alert/40 bg-status-alert/5 p-5 space-y-4"
+        >
+          <div className="flex items-start gap-2.5">
+            <AlertTriangle className="w-5 h-5 text-status-alert shrink-0 mt-0.5" />
+            <div className="space-y-1">
+              <h2 className="font-display text-lg font-semibold text-status-alert">
+                Tekrar Yazılması İstenen Raporlar ({revisionReports.length})
+              </h2>
+              <p className="text-xs sm:text-sm text-ink-muted">
+                {isParticipant
+                  ? "Bu raporları düzenleyip tekrar göndermeden yeni rapor yazamaz ve diğer adımlara geçemezsin."
+                  : "Katılımcının düzenleyip tekrar göndermesi beklenen raporlar."}
+              </p>
+            </div>
+          </div>
+
+          <div className="space-y-3">
+            {revisionReports.map((rev) => {
+              const isEditingRev = editingId === rev.id;
+              return (
+                <div
+                  key={rev.id}
+                  className="rounded-lg bg-panel border border-status-alert/30 p-4 space-y-3"
+                >
+                  {isEditingRev ? (
+                    <>
+                      <div>
+                        <h3 className="font-display font-semibold text-base text-ink">
+                          {rev.title}
+                        </h3>
+                        {rev.adminNote && (
+                          <div className="mt-2 rounded-lg bg-status-alert/10 border border-status-alert/35 px-3.5 py-2.5 text-xs text-ink">
+                            <span className="font-semibold text-status-alert">
+                              Mentor notu:
+                            </span>{" "}
+                            {rev.adminNote}
+                          </div>
+                        )}
+                      </div>
+                      {renderEditForm(rev, "Güncelle ve Tekrar Gönder")}
+                    </>
+                  ) : (
+                    <div className="flex flex-wrap items-start justify-between gap-3">
+                      <div className="min-w-0 space-y-1">
+                        <h3 className="font-display font-semibold text-base text-ink">
+                          {rev.title}
+                        </h3>
+                        {rev.adminNote ? (
+                          <p className="text-xs text-ink">
+                            <span className="font-semibold text-status-alert">
+                              Mentor notu:
+                            </span>{" "}
+                            {rev.adminNote}
+                          </p>
+                        ) : (
+                          <p className="text-xs text-ink-muted">
+                            Mentor notu eklenmedi.
+                          </p>
+                        )}
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => startEdit(rev)}
+                        className="inline-flex items-center gap-1.5 rounded-lg border border-status-alert/40 bg-status-alert/10 hover:bg-status-alert/20 text-status-alert text-xs font-semibold px-3.5 py-2 transition-colors shrink-0"
+                      >
+                        <Pencil className="w-3.5 h-3.5" />
+                        <span>Düzenle ve Tekrar Gönder</span>
+                      </button>
+                    </div>
+                  )}
+                </div>
+              );
+            })}
+          </div>
+        </section>
+      )}
+
       {trackNotices.length > 0 && (
         <div className="space-y-2">
           {trackNotices.map((notice) => {
@@ -482,9 +656,11 @@ export function ReportComposer({
         >
           {submitting
             ? "Gönderiliyor..."
-            : activeBlockMessage
-              ? "Rapor Gönderimi Kapalı"
-              : "Raporu Kaydet"}
+            : revisionLockMessage
+              ? "Önce Tekrar İstenen Raporu Düzenle"
+              : activeBlockMessage
+                ? "Rapor Gönderimi Kapalı"
+                : "Raporu Kaydet"}
         </button>
       </form>
 
@@ -521,7 +697,11 @@ export function ReportComposer({
                 value={historyStatus}
                 onChange={(e) =>
                   setHistoryStatus(
-                    e.target.value as "ALL" | "SUBMITTED" | "REVIEWED",
+                    e.target.value as
+                      | "ALL"
+                      | "SUBMITTED"
+                      | "REVIEWED"
+                      | "REVISION_REQUESTED",
                   )
                 }
                 aria-label="Rapor durumuna göre filtrele"
@@ -530,6 +710,7 @@ export function ReportComposer({
                 <option value="ALL">Tümü</option>
                 <option value="SUBMITTED">Gönderildi</option>
                 <option value="REVIEWED">İncelendi</option>
+                <option value="REVISION_REQUESTED">Tekrar Yazılmalı</option>
               </select>
             </div>
           )}
@@ -557,65 +738,21 @@ export function ReportComposer({
           <>
             <div className="space-y-3">
               {pagedReports.map((report) => {
-              const isEditing = editingId === report.id;
+              const isRevision = report.status === "REVISION_REQUESTED";
+              const isEditing =
+                editingId === report.id && !isRevision;
 
               return (
                 <article
                   key={report.id}
-                  className="bg-panel border border-line rounded-xl p-5 space-y-3"
+                  className={`border rounded-xl p-5 space-y-3 ${
+                    isRevision
+                      ? "border-status-alert/40 bg-status-alert/5"
+                      : "bg-panel border-line"
+                  }`}
                 >
                   {isEditing ? (
-                    <div className="space-y-3">
-                      <input
-                        type="text"
-                        value={editTitle}
-                        onChange={(e) => setEditTitle(e.target.value)}
-                        className="w-full rounded-lg border border-line bg-canvas px-3 py-2 text-sm font-medium text-ink"
-                      />
-                      <textarea
-                        rows={5}
-                        value={editContent}
-                        onChange={(e) => setEditContent(e.target.value)}
-                        className="w-full rounded-lg border border-line bg-canvas px-3 py-2 text-sm text-ink"
-                      />
-                      <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-                        <textarea
-                          rows={2}
-                          value={editLinks}
-                          onChange={(e) => setEditLinks(e.target.value)}
-                          placeholder="Linkler (her satıra bir URL)"
-                          className="w-full rounded-lg border border-line bg-canvas px-3 py-1.5 text-xs font-mono text-ink"
-                        />
-                        <textarea
-                          rows={2}
-                          value={editBlockers}
-                          onChange={(e) => setEditBlockers(e.target.value)}
-                          placeholder="Takıldığın yer (opsiyonel)"
-                          className="w-full rounded-lg border border-line bg-canvas px-3 py-1.5 text-xs text-ink"
-                        />
-                      </div>
-                      {editError && (
-                        <p className="text-xs text-status-alert">{editError}</p>
-                      )}
-                      <div className="flex items-center gap-2">
-                        <button
-                          type="button"
-                          disabled={editSaving}
-                          onClick={() => saveEdit(report.id)}
-                          className="inline-flex items-center gap-1.5 rounded-lg bg-brand-yellow hover:bg-brand-yellowHover text-brand-ink text-xs font-semibold px-3.5 py-1.5 border border-ink/15 disabled:opacity-50"
-                        >
-                          <Check className="w-3.5 h-3.5" />
-                          {editSaving ? "Kaydediliyor..." : "Değişiklikleri Kaydet"}
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => setEditingId(null)}
-                          className="rounded-lg border border-line px-3 py-1.5 text-xs text-ink-muted hover:text-ink"
-                        >
-                          Vazgeç
-                        </button>
-                      </div>
-                    </div>
+                    renderEditForm(report)
                   ) : (
                     <>
                       <div className="flex items-start justify-between gap-4">
@@ -624,17 +761,24 @@ export function ReportComposer({
                             <h3 className="font-display font-semibold text-base text-ink">
                               {report.title}
                             </h3>
-                            <span
-                              className={`text-xs px-2 py-0.5 rounded-full border ${
-                                report.status === "REVIEWED"
-                                  ? "bg-status-ok/10 border-status-ok/30 text-status-ok"
-                                  : "bg-canvas border-line text-ink-muted"
-                              }`}
-                            >
-                              {report.status === "REVIEWED"
-                                ? "İncelendi"
-                                : "Gönderildi"}
-                            </span>
+                            {isRevision ? (
+                              <span className="inline-flex items-center gap-1 text-xs font-semibold px-2 py-0.5 rounded-full border bg-status-alert/10 border-status-alert/40 text-status-alert">
+                                <AlertTriangle className="w-3 h-3" />
+                                Tekrar Yazılmalı
+                              </span>
+                            ) : (
+                              <span
+                                className={`text-xs px-2 py-0.5 rounded-full border ${
+                                  report.status === "REVIEWED"
+                                    ? "bg-status-ok/10 border-status-ok/30 text-status-ok"
+                                    : "bg-canvas border-line text-ink-muted"
+                                }`}
+                              >
+                                {report.status === "REVIEWED"
+                                  ? "İncelendi"
+                                  : "Gönderildi"}
+                              </span>
+                            )}
                           </div>
                           <div className="text-xs text-ink-muted mt-0.5">
                             Hafta: {report.weekLabel} — {report.createdAtLabel}
@@ -650,14 +794,16 @@ export function ReportComposer({
                           >
                             <Pencil className="w-4 h-4" />
                           </button>
-                          <button
-                            type="button"
-                            onClick={() => handleDelete(report.id)}
-                            title="Raporu sil"
-                            className="p-1.5 rounded-md text-ink-muted hover:text-status-alert hover:bg-canvas transition-colors"
-                          >
-                            <Trash2 className="w-4 h-4" />
-                          </button>
+                          {report.status !== "REVISION_REQUESTED" && (
+                            <button
+                              type="button"
+                              onClick={() => handleDelete(report.id)}
+                              title="Raporu sil"
+                              className="p-1.5 rounded-md text-ink-muted hover:text-status-alert hover:bg-canvas transition-colors"
+                            >
+                              <Trash2 className="w-4 h-4" />
+                            </button>
+                          )}
                         </div>
                       </div>
 

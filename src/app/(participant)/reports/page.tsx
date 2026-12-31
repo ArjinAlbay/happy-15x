@@ -25,11 +25,12 @@ import { getUserDisplayName } from "@/lib/user-handle";
 export const dynamic = "force-dynamic";
 
 export default async function ReportsPage(props: {
-  searchParams: Promise<{ item?: string }>;
+  searchParams: Promise<{ item?: string; edit?: string }>;
 }) {
   const user = await requireUser();
   const profile = getAppProfile();
-  const { item: preselectedItemId } = await props.searchParams;
+  const { item: preselectedItemId, edit: initialEditReportId } =
+    await props.searchParams;
   const weekStart = getWeekStart();
 
   const [
@@ -152,6 +153,8 @@ export default async function ReportsPage(props: {
       <ReportComposer
         currentWeekLabel={formatWeekRangeTR(weekStart)}
         initialSelectedItemId={preselectedItemId}
+        initialEditReportId={initialEditReportId}
+        isParticipant={isParticipant}
         linkPlaceholder={
           profile.features.githubSync ? "https://github.com/..." : "https://..."
         }
